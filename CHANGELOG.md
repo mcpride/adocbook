@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1](https://github.com/mcpride/adocbook/compare/v0.2.0...v0.2.1) (2026-12-11)
+
+### Bug Fixes
+
+* fonts in theme/fonts/ work on Windows ([eeb0553](https://github.com/mcpride/adocbook/commit/eeb0553205df324c26e3892e5b364875e9d0887e))
+
 ## [0.2.0](https://github.com/mcpride/adocbook/compare/v0.1.0...v0.2.0) (2026-12-11)
 
 ### Features

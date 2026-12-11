@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "adocbook"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "adocbook-html",
  "anyhow",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "adocbook-html"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "asciidoc-html5",
