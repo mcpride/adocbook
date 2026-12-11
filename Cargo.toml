@@ -116,3 +116,6 @@ search = ["adocbook-html/search"]
 [[bin]]
 doc = false
 name = "adocbook"
+
+[lints]
+workspace = true

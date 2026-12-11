@@ -1,0 +1,114 @@
+name: CI
+
+# Every push and pull request checks the code on Windows, Linux and macOS and builds the sample
+# book. A push to main then publishes the sample book on GitHub Pages.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+# A newer push to a PR branch cancels its older run; every push to main runs to the end.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: linux, os: ubuntu-latest }
+          - { name: macos, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-default-features
+      - run: cargo run --locked -- build example
+
+  # The oldest Rust version that adocBook supports.
+  msrv:
+    name: minimum Rust version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Keep in sync with Cargo.toml and README.md.
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --workspace --locked
+
+  # The sample book on GitHub Pages (https://mcpride.github.io/adocBook/).
+  # Requires Settings › Pages › Source: GitHub Actions.
+  pages:
+    name: sample book
+    needs: [test, msrv]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write # deploy to GitHub Pages
+      id-token: write # verifies the deployment
+      actions: read # lists the artifacts of the run (wait step)
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo run --locked -- build example
+      # One artifact per attempt: a re-run keeps the artifacts of the earlier attempts, and
+      # deploy-pages refuses to choose between several artifacts of the same name.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: example/book
+          name: github-pages-${{ github.run_attempt }}
+      # The artifact list of the run sometimes lags behind the upload, and deploy-pages gives
+      # up at once when it does not find the artifact there ("Found 0 artifact(s)"). Wait until
+      # the same API lists it (at most 2 minutes).
+      - name: wait for the pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          for _ in $(seq 1 24); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT" --jq '.total_count')
+            if [ "$count" -gt 0 ]; then exit 0; fi
+            echo "Artifact $ARTIFACT is not listed yet, waiting..."
+            sleep 5
+          done
+          echo "::error::Artifact $ARTIFACT is still not listed after 2 minutes."
+          exit 1
+      - id: deploy
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

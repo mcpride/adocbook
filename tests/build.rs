@@ -126,6 +126,7 @@ fn links_between_formats() {
 }
 
 #[test]
+#[cfg(feature = "search")]
 fn search_and_print() {
     let dir = book(&[
         ("src/SUMMARY.md", "- [One](one.adoc)\n- [Two](two.adoc)\n"),
@@ -274,6 +275,7 @@ fn languages() {
 }
 
 #[test]
+#[cfg(feature = "search")]
 fn texts_in_other_languages() {
     let files = [
         (

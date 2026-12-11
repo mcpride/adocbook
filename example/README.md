@@ -1,7 +1,8 @@
 # Sample book
 
-This book shows what adocBook can do, in English and German. To read it, run
-this in the directory of this file:
+This book shows what adocBook can do, in English and German. You can read it
+[online](https://mcpride.github.io/adocBook/). To build it yourself, run this in
+the directory of this file:
 
 ```sh
 adocbook serve --open
