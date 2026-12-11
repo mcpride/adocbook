@@ -18,7 +18,7 @@ On macOS, or if you prefer, build it yourself. This needs
 [Rust](https://www.rust-lang.org/tools/install) 1.88 or later:
 
 ```sh
-cargo install --locked --git https://github.com/mcpride/adocbook adocbook
+cargo install --locked adocbook
 ```
 
 Then create a book and open it in your browser:

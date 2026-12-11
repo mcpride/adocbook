@@ -8,7 +8,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "sed -i 's/^version = .*/version = \"${nextRelease.version}\"/' Cargo.toml && cargo update --workspace",
+        "prepareCmd": "sed -i -E '/^(version|adocbook-html) = /s/version = \"[^\"]*\"/version = \"${nextRelease.version}\"/' Cargo.toml && cargo update --workspace",
         "successCmd": "echo \"version=${nextRelease.version}\" >> \"$GITHUB_OUTPUT\""
       }
     ],

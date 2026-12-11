@@ -5,7 +5,10 @@ description = "HTML renderer for adocBook, a fork of mdbook-html with AsciiDoc s
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-publish = false
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories = ["text-processing"]
 
 [dependencies]
 anyhow.workspace = true
