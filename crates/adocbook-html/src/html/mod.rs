@@ -10,6 +10,7 @@
 //!      2. Apply various transformations to the tree data structure, such as adding header links.
 //! 3. Serialize the tree to HTML in [`serialize()`].
 
+use crate::locale::Locale;
 use ego_tree::Tree;
 use mdbook_core::book::{Book, Chapter};
 use mdbook_core::config::{HtmlConfig, RustEdition};
@@ -28,6 +29,8 @@ mod tree;
 
 pub use asciidoc::{AsciidocConfig, AttributeValue, IncludeScope};
 pub(crate) use asciidoc::{AsciidocContext, is_asciidoc};
+#[cfg(test)]
+pub(crate) use asciidoc::{CAPTIONS, FOOTNOTE_TITLE};
 pub(crate) use hide_lines::{hide_lines, wrap_rust_main};
 pub(crate) use print::render_print_page;
 pub(crate) use serialize::serialize;
@@ -45,6 +48,8 @@ pub(crate) struct HtmlRenderOptions<'a> {
     pub config: &'a HtmlConfig,
     /// Set if the chapter is AsciiDoc instead of markdown.
     pub asciidoc: Option<AsciidocContext<'a>>,
+    /// The language of generated texts.
+    pub locale: Locale,
 }
 
 impl<'a> HtmlRenderOptions<'a> {
@@ -64,6 +69,7 @@ impl<'a> HtmlRenderOptions<'a> {
             edition,
             config,
             asciidoc: None,
+            locale: Locale::default(),
         }
     }
 }
@@ -100,6 +106,7 @@ pub(crate) fn build_trees<'book>(
     html_config: &HtmlConfig,
     edition: Option<RustEdition>,
     asciidoc: &AsciidocConfig,
+    locale: Locale,
     root: &Path,
     src_dir: &Path,
 ) -> Vec<ChapterTree<'book>> {
@@ -108,6 +115,7 @@ pub(crate) fn build_trees<'book>(
             let path = ch.path.as_ref().unwrap();
             let html_path = ch.path.as_ref().unwrap().with_extension("html");
             let mut options = HtmlRenderOptions::new(path, html_config, edition);
+            options.locale = locale;
             let source_path = ch.source_path.as_deref().unwrap_or(path);
             if is_asciidoc(source_path) {
                 options.asciidoc = Some(AsciidocContext {

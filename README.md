@@ -1,48 +1,123 @@
 # adocBook
 
-adocBook erstellt Bücher aus AsciiDoc. Es basiert auf
-[mdBook](https://github.com/rust-lang/mdBook) 0.5.4 und wird genauso bedient.
-AsciiDoc- und Markdown-Kapitel dürfen gemischt werden.
+adocBook turns AsciiDoc files into an online book with navigation, search and
+themes. It's based on [mdBook](https://github.com/rust-lang/mdBook) 0.5.4 and
+works the same way, so
+[mdBook's documentation](https://rust-lang.github.io/mdBook/) applies here too.
+A book can mix AsciiDoc and Markdown chapters.
+
+## Getting started
+
+You need [Rust](https://www.rust-lang.org/tools/install) 1.88 or later. adocBook
+isn't on crates.io yet, so install it from a checkout of this repository:
 
 ```sh
 cargo install --path .
-adocbook init mein-buch
-adocbook serve mein-buch --open
 ```
 
-Ein Beispielbuch liegt in `example/`.
+Then create a book and open it in your browser:
 
-## Unterschiede zu mdBook
+```sh
+adocbook init my-book
+adocbook serve my-book --open
+```
 
-- Kapitel mit der Endung `.adoc` oder `.asciidoc` werden als AsciiDoc gelesen.
-  Das Inhaltsverzeichnis bleibt `SUMMARY.md`.
-- `include::` liest nur Dateien unterhalb des Buchverzeichnisses.
-- `ifdef::env-adocbook[]` ist in adocBook wahr.
-- Den Befehl `test` gibt es nicht.
-- Wer ein eigenes `theme/index.hbs` hat, muss dort `css/asciidoc.css` einbinden.
+The pages update whenever you save a change. To only write the HTML files, run
+`adocbook build my-book`.
 
-AsciiDoc wird in `book.toml` eingestellt:
+There's a sample book in English and German in [`example/`](example/).
+
+## Differences from mdBook
+
+- Chapters that end in `.adoc` or `.asciidoc` are read as AsciiDoc. The table of
+  contents is still `SUMMARY.md`.
+- `include::` only reads files in the book's directory, unless you change
+  `safe-mode`.
+- The `env-adocbook` attribute is set, so you can use `ifdef::env-adocbook[]` for
+  content that should only appear in adocBook.
+- There's no `test` command.
+- If your book has its own `theme/index.hbs`, add this line to its `<head>`:
+
+  ```html
+  <link rel="stylesheet" href="{{ resource "css/asciidoc.css" }}">
+  ```
+
+## AsciiDoc settings
+
+The settings for AsciiDoc go in `book.toml`:
 
 ```toml
 [asciidoc]
-safe-mode = "safe"          # "unsafe": include:: darf alles lesen, "secure": nichts
+# Which files include:: may read:
+# "safe" (default): files in the book's directory, "unsafe": any file, "secure": none
+safe-mode = "safe"
 
-[asciidoc.attributes]       # gelten für alle Kapitel
-experimental = true
-note-caption = "Hinweis"
-produkt = "adocBook@"       # mit @ am Ende: Kapitel dürfen den Wert ändern
+# Document attributes for all chapters
+[asciidoc.attributes]
+experimental = true         # false unsets an attribute
+note-caption = "Hint"
+product = "adocBook@"       # the @ at the end lets chapters change the value
 ```
 
-## Aufbau
+## Books in several languages
 
-- `src/` ist die Kommandozeile von mdBook. `src/book.rs` lädt das Buch und setzt
-  den eigenen HTML-Renderer ein.
-- `crates/adocbook-html/` ist ein Fork von `mdbook-html`. Neu sind
-  `src/html/asciidoc.rs` und `front-end/css/asciidoc.css`, der Rest ist möglichst
-  wenig geändert.
-- Alles andere kommt als Abhängigkeit von mdBook. AsciiDoc liest
-  [asciidoc-html5](https://github.com/asciidoc-rs/asciidoc-html5).
+To translate a book, add a table for each language to `book.toml`. This adds
+German to an English book:
 
-## Lizenz
+```toml
+[book]
+title = "My Book"
+language = "en"
 
-[MPL-2.0](LICENSE), wie mdBook.
+[language.de]
+title = "Mein Buch"
+
+[language.de.asciidoc.attributes]   # in addition to [asciidoc.attributes]
+website = "https://example.com/de"
+```
+
+Put the translation of each file next to the original, with the language in its
+name:
+
+```
+src/
+  SUMMARY.md
+  SUMMARY.de.md      translated chapter names
+  intro.adoc
+  intro.de.adoc      translated chapter
+```
+
+- The German book is written to `book/de/`. Every page links to the same page in
+  the other languages.
+- Anything that isn't translated yet appears in the original language.
+- Tooltips, the search and captions such as "Note" are in the language of the
+  book if adocBook has a translation. Currently, there's one for German. To add a
+  language, translate
+  [`de.json`](crates/adocbook-html/front-end/locales/de.json) and add the file to
+  [`locale.rs`](crates/adocbook-html/src/locale.rs).
+- Links to other chapters stay the same in the translation, like
+  `xref:intro.adoc[Einleitung]`.
+- Files that a chapter includes aren't replaced by their translations. Include the
+  translated file instead, like `include::part.de.adoc[]`.
+- The chapters and their order always come from `SUMMARY.md`. The translated
+  summary only changes their names.
+
+You can translate the files by hand or with a tool. The sample book uses
+[Susi](https://github.com/mcpride/susi-the-cat).
+
+## How it's built
+
+- `src/` is mdBook's command line. `src/book.rs` loads the book and plugs in
+  adocBook's own HTML renderer. `src/language.rs` builds the translations.
+- `crates/adocbook-html/` is that renderer, a fork of `mdbook-html`. It adds
+  `src/html/asciidoc.rs` and `front-end/css/asciidoc.css`, and changes as little
+  as possible elsewhere.
+- [asciidoc-html5](https://github.com/asciidoc-rs/asciidoc-html5) converts
+  AsciiDoc to HTML. Its parser, asciidoc-parser, comes from
+  [a fork](https://github.com/mcpride/asciidoc-parser/tree/adocbook) with fixes
+  that aren't released yet.
+- Everything else is a regular dependency on mdBook's crates.
+
+## License
+
+[MPL-2.0](LICENSE), like mdBook.

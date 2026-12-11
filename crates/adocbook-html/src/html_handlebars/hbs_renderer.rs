@@ -2,6 +2,7 @@ use super::helpers;
 use super::static_files::StaticFiles;
 use crate::html::{AsciidocConfig, ChapterTree};
 use crate::html::{build_trees, render_markdown, serialize};
+use crate::locale::Locale;
 use crate::theme::Theme;
 use crate::utils::ToUrlPath;
 use anyhow::{Context, Result, bail};
@@ -16,11 +17,18 @@ use std::path::{Path, PathBuf};
 use tracing::error;
 use tracing::{debug, info, trace, warn};
 
+/// The title of the default 404 page.
+pub(crate) const NOT_FOUND_TITLE: &str = "Page not found";
+/// The content of the default 404 page.
+pub(crate) const NOT_FOUND_CONTENT: &str = "# Document not found (404)\n\nThis URL is invalid, sorry. \
+    Please use the navigation bar or search to continue.";
+
 /// The HTML renderer for mdBook.
 #[derive(Default)]
 #[non_exhaustive]
 pub struct HtmlHandlebars {
     asciidoc: AsciidocConfig,
+    languages: Vec<(String, String)>,
 }
 
 impl HtmlHandlebars {
@@ -33,6 +41,28 @@ impl HtmlHandlebars {
     pub fn with_asciidoc(mut self, config: AsciidocConfig) -> Self {
         self.asciidoc = config;
         self
+    }
+
+    /// Sets the books in other languages that the pages link to.
+    ///
+    /// They are pairs of the language and the relative URL from the root of
+    /// this book to the root of the other book, like `../de/`. The pages of the
+    /// books must have the same paths.
+    pub fn with_languages(mut self, languages: Vec<(String, String)>) -> Self {
+        self.languages = languages;
+        self
+    }
+
+    /// Returns the links to a page in the other languages.
+    fn language_links(&self, page: &Path) -> serde_json::Value {
+        let path_to_root = fs::path_to_root(page);
+        let page = page.to_url_path();
+        self.languages
+            .iter()
+            .map(|(code, root)| {
+                json!({ "code": code, "link": format!("{path_to_root}{root}{page}") })
+            })
+            .collect()
     }
 
     fn render_chapter(
@@ -93,6 +123,8 @@ impl HtmlHandlebars {
         ctx.data.insert("title".to_owned(), json!(title));
         ctx.data
             .insert("path_to_root".to_owned(), json!(fs::path_to_root(path)));
+        ctx.data
+            .insert("languages".to_owned(), self.language_links(&filepath));
         if let Some(ref section) = ch.number {
             ctx.data
                 .insert("section".to_owned(), json!(section.to_string()));
@@ -135,6 +167,10 @@ impl HtmlHandlebars {
             ctx.data.insert("path".to_owned(), json!("index.md"));
             ctx.data.insert("path_to_root".to_owned(), json!(""));
             ctx.data.insert("is_index".to_owned(), json!(true));
+            ctx.data.insert(
+                "languages".to_owned(),
+                self.language_links(Path::new("index.html")),
+            );
             let rendered_index = ctx.handlebars.render("index", &ctx.data)?;
             debug!("Creating index.html from {}", ctx_path);
             fs::write(ctx.destination.join("index.html"), rendered_index)?;
@@ -151,6 +187,7 @@ impl HtmlHandlebars {
         handlebars: &mut Handlebars<'_>,
         data: &mut serde_json::Map<String, serde_json::Value>,
     ) -> Result<()> {
+        let locale = Locale::new(ctx.config.book.language.as_deref().unwrap_or_default());
         let content_404 = if let Some(ref filename) = html_config.input_404 {
             let path = src_dir.join(filename);
             fs::read_to_string(&path).with_context(|| "failed to read the 404 input file")?
@@ -161,9 +198,7 @@ impl HtmlHandlebars {
                 fs::read_to_string(&default_404_location)
                     .with_context(|| "failed to read the 404 input file")?
             } else {
-                "# Document not found (404)\n\nThis URL is invalid, sorry. Please use the \
-                navigation bar or search to continue."
-                    .to_string()
+                locale.text(NOT_FOUND_CONTENT).to_string()
             }
         };
         let options = crate::html::HtmlRenderOptions::new(
@@ -189,7 +224,7 @@ impl HtmlHandlebars {
         data_404.insert("path".to_owned(), json!("404.md"));
         data_404.insert("content".to_owned(), json!(html_content_404));
 
-        let mut title = String::from("Page not found");
+        let mut title = String::from(locale.text(NOT_FOUND_TITLE));
         if let Some(book_title) = &ctx.config.book.title {
             title.push_str(" - ");
             title.push_str(book_title);
@@ -226,13 +261,22 @@ impl HtmlHandlebars {
             "path_to_root".to_owned(),
             json!(fs::path_to_root(Path::new("print.md"))),
         );
+        data.insert(
+            "languages".to_owned(),
+            self.language_links(Path::new("print.html")),
+        );
 
         debug!("Render template");
         let rendered = handlebars.render("index", &data)?;
         Ok(rendered)
     }
 
-    fn register_hbs_helpers(&self, handlebars: &mut Handlebars<'_>, html_config: &HtmlConfig) {
+    fn register_hbs_helpers(
+        &self,
+        handlebars: &mut Handlebars<'_>,
+        html_config: &HtmlConfig,
+        locale: Locale,
+    ) {
         handlebars.register_helper(
             "toc",
             Box::new(helpers::toc::RenderToc {
@@ -240,6 +284,7 @@ impl HtmlHandlebars {
             }),
         );
         handlebars.register_helper("fa", Box::new(helpers::fontawesome::fa_helper));
+        handlebars.register_helper("t", Box::new(helpers::text::TextHelper { locale }));
     }
 
     fn emit_redirects(
@@ -361,15 +406,21 @@ impl Renderer for HtmlHandlebars {
             .register_template_string("toc_html", String::from_utf8(theme.toc_html.clone())?)?;
 
         debug!("Register handlebars helpers");
-        self.register_hbs_helpers(&mut handlebars, &html_config);
+        let locale = Locale::new(book_config.language.as_deref().unwrap_or_default());
+        self.register_hbs_helpers(&mut handlebars, &html_config, locale);
 
         let mut data = make_data(&ctx.root, book, &ctx.config, &html_config, &theme)?;
+        data.insert(
+            "ui_texts".to_owned(),
+            json!(serde_json::to_string(locale.texts)?),
+        );
 
         let chapter_trees = build_trees(
             book,
             &html_config,
             ctx.config.rust.edition,
             &self.asciidoc,
+            locale,
             &ctx.root,
             &src_dir,
         );

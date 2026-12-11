@@ -87,6 +87,17 @@ html.sidebar-visible #mdbook-menu-bar {
     text-decoration: none;
 }
 
+.right-buttons .language-link {
+    padding: 0 8px;
+    line-height: var(--menu-bar-height);
+    color: var(--icons);
+    font-weight: bold;
+    text-transform: uppercase;
+}
+.right-buttons .language-link:hover {
+    color: var(--icons-hover);
+}
+
 .left-buttons {
     display: flex;
     margin: 0 5px;

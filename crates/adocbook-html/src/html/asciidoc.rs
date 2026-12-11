@@ -11,6 +11,7 @@
 use super::HtmlRenderOptions;
 use super::admonitions::select_tag;
 use super::tree::{self, Element, Node};
+use crate::locale::Locale;
 use crate::utils::ToUrlPath;
 use asciidoc_html5::{Document, Options, SafeMode};
 use asciidoc_parser::warnings::WarningSeverity;
@@ -31,6 +32,22 @@ pub struct AsciidocConfig {
     /// Document attributes that are set for every chapter.
     pub attributes: BTreeMap<String, AttributeValue>,
 }
+
+/// The captions that AsciiDoc adds, with the attributes that set them.
+pub(crate) const CAPTIONS: [(&str, &str); 9] = [
+    ("note-caption", "Note"),
+    ("tip-caption", "Tip"),
+    ("important-caption", "Important"),
+    ("warning-caption", "Warning"),
+    ("caution-caption", "Caution"),
+    ("appendix-caption", "Appendix"),
+    ("example-caption", "Example"),
+    ("figure-caption", "Figure"),
+    ("table-caption", "Table"),
+];
+
+/// The tooltip that AsciiDoc adds to footnotes.
+pub(crate) const FOOTNOTE_TITLE: &str = "View footnote.";
 
 /// Which files `include::` may read.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -88,14 +105,14 @@ pub(super) fn build_tree(
     ctx: &AsciidocContext<'_>,
     options: &HtmlRenderOptions<'_>,
 ) -> Tree<Node> {
-    let adoc_options = adoc_options(ctx);
+    let adoc_options = adoc_options(ctx, options.locale);
     let document = asciidoc_html5::load_with(text, &adoc_options);
     report_warnings(&document, ctx);
     let html = asciidoc_html5::convert_document_with(&document, &adoc_options);
-    tree::build_from_html(options, &html, adapt_tree)
+    tree::build_from_html(options, &html, |tree| adapt_tree(tree, options.locale))
 }
 
-fn adoc_options(ctx: &AsciidocContext<'_>) -> Options {
+fn adoc_options(ctx: &AsciidocContext<'_>, locale: Locale) -> Options {
     let safe_mode = match ctx.config.safe_mode {
         IncludeScope::Safe => SafeMode::Safe,
         IncludeScope::Unsafe => SafeMode::Unsafe,
@@ -115,6 +132,11 @@ fn adoc_options(ctx: &AsciidocContext<'_>) -> Options {
         .attribute_default("idseparator", "-")
         // With `mathjax-support`, mdBook only loads MathJax's TeX input.
         .attribute_default("stem", "latexmath");
+    for (name, caption) in CAPTIONS {
+        if let Some(translation) = locale.texts.get(caption) {
+            options = options.attribute_default(name, translation);
+        }
+    }
     for (name, value) in &ctx.config.attributes {
         options = match value {
             AttributeValue::Flag(true) => options.set(name),
@@ -167,7 +189,7 @@ fn relative_to_root(path: &Path, root: &Path) -> String {
 }
 
 /// Adjusts Asciidoctor's markup to fit mdBook's stylesheet and scripts.
-fn adapt_tree(tree: &mut Tree<Node>) {
+fn adapt_tree(tree: &mut Tree<Node>, locale: Locale) {
     convert_admonitions(tree);
     convert_checklists(tree);
     wrap_listings(tree);
@@ -177,6 +199,9 @@ fn adapt_tree(tree: &mut Tree<Node>) {
             rename_content_class(el);
             fix_readme_link(el);
             use_solid_icon(el);
+            if el.attr("title") == Some(FOOTNOTE_TITLE) {
+                el.insert_attr("title", locale.text(FOOTNOTE_TITLE).into());
+            }
         }
     }
 }

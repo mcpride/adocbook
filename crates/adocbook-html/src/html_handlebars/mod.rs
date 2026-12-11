@@ -5,3 +5,5 @@ mod search;
 mod static_files;
 
 pub use self::hbs_renderer::HtmlHandlebars;
+#[cfg(test)]
+pub(crate) use self::hbs_renderer::{NOT_FOUND_CONTENT, NOT_FOUND_TITLE};

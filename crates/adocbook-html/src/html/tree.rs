@@ -411,6 +411,7 @@ where
                     self.append_html(icon);
                     self.pop();
 
+                    let text = self.options.locale.text(text);
                     self.append(Node::Text(text.into()));
 
                     self.pop();

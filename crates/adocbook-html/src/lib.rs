@@ -4,6 +4,7 @@
 
 mod html;
 mod html_handlebars;
+mod locale;
 pub mod theme;
 pub(crate) mod utils;
 

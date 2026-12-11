@@ -5,6 +5,11 @@
 // Fix back button cache problem
 window.onunload = function() { };
 
+// Returns a text of the user interface in the language of the book.
+function uiText(text) {
+    return window.ui_texts?.[text] ?? text;
+}
+
 // Global variable, shared between modules
 function playground_text(playground, hidden = true) {
     const code_block = playground.querySelector('code');
@@ -145,7 +150,7 @@ function mdbook_something_else_has_focus(e) {
             params.version = 'nightly';
         }
 
-        result_block.innerText = 'Running...';
+        result_block.innerText = uiText('Running...');
 
         fetch_with_timeout('https://play.rust-lang.org/evaluate.json', {
             headers: {
@@ -158,14 +163,14 @@ function mdbook_something_else_has_focus(e) {
             .then(response => response.json())
             .then(response => {
                 if (response.result.trim() === '') {
-                    result_block.innerText = 'No output';
+                    result_block.innerText = uiText('No output');
                     result_block.classList.add('result-no-output');
                 } else {
                     result_block.innerText = response.result;
                     result_block.classList.remove('result-no-output');
                 }
             })
-            .catch(error => result_block.innerText = 'Playground Communication: ' + error.message);
+            .catch(error => result_block.innerText = uiText('Playground Communication: ') + error.message);
     }
 
     // Syntax highlighting Configuration
@@ -222,8 +227,9 @@ function mdbook_something_else_has_focus(e) {
 
         const buttons = document.createElement('div');
         buttons.className = 'buttons';
-        buttons.innerHTML = '<button title="Show hidden lines" \
-aria-label="Show hidden lines"></button>';
+        buttons.innerHTML = '<button></button>';
+        buttons.firstChild.title = uiText('Show hidden lines');
+        buttons.firstChild.setAttribute('aria-label', buttons.firstChild.title);
         buttons.firstChild.innerHTML = document.getElementById('fa-eye').innerHTML;
 
         // add expand button
@@ -231,15 +237,15 @@ aria-label="Show hidden lines"></button>';
         pre_block.insertBefore(buttons, pre_block.firstChild);
 
         buttons.firstChild.addEventListener('click', function(e) {
-            if (this.title === 'Show hidden lines') {
+            if (this.title === uiText('Show hidden lines')) {
                 this.innerHTML = document.getElementById('fa-eye-slash').innerHTML;
-                this.title = 'Hide lines';
+                this.title = uiText('Hide lines');
                 this.setAttribute('aria-label', e.target.title);
 
                 block.classList.remove('hide-boring');
-            } else if (this.title === 'Hide lines') {
+            } else if (this.title === uiText('Hide lines')) {
                 this.innerHTML = document.getElementById('fa-eye').innerHTML;
-                this.title = 'Show hidden lines';
+                this.title = uiText('Show hidden lines');
                 this.setAttribute('aria-label', e.target.title);
 
                 block.classList.add('hide-boring');
@@ -260,7 +266,7 @@ aria-label="Show hidden lines"></button>';
 
                 const clipButton = document.createElement('button');
                 clipButton.className = 'clip-button';
-                clipButton.title = 'Copy to clipboard';
+                clipButton.title = uiText('Copy to clipboard');
                 clipButton.setAttribute('aria-label', clipButton.title);
                 clipButton.innerHTML = '<i class="tooltiptext"></i>';
 
@@ -282,7 +288,7 @@ aria-label="Show hidden lines"></button>';
         const runCodeButton = document.createElement('button');
         runCodeButton.className = 'play-button';
         runCodeButton.hidden = true;
-        runCodeButton.title = 'Run this code';
+        runCodeButton.title = uiText('Run this code');
         runCodeButton.setAttribute('aria-label', runCodeButton.title);
         runCodeButton.innerHTML = document.getElementById('fa-play').innerHTML;
 
@@ -295,7 +301,7 @@ aria-label="Show hidden lines"></button>';
             const copyCodeClipboardButton = document.createElement('button');
             copyCodeClipboardButton.className = 'clip-button';
             copyCodeClipboardButton.innerHTML = '<i class="tooltiptext"></i>';
-            copyCodeClipboardButton.title = 'Copy to clipboard';
+            copyCodeClipboardButton.title = uiText('Copy to clipboard');
             copyCodeClipboardButton.setAttribute('aria-label', copyCodeClipboardButton.title);
 
             buttons.insertBefore(copyCodeClipboardButton, buttons.firstChild);
@@ -305,7 +311,7 @@ aria-label="Show hidden lines"></button>';
         if (window.ace && code_block.classList.contains('editable')) {
             const undoChangesButton = document.createElement('button');
             undoChangesButton.className = 'reset-button';
-            undoChangesButton.title = 'Undo changes';
+            undoChangesButton.title = uiText('Undo changes');
             undoChangesButton.setAttribute('aria-label', undoChangesButton.title);
             undoChangesButton.innerHTML +=
                 document.getElementById('fa-clock-rotate-left').innerHTML;
@@ -794,11 +800,11 @@ aria-label="Show hidden lines"></button>';
 
     clipboardSnippets.on('success', function(e) {
         e.clearSelection();
-        showTooltip(e.trigger, 'Copied!');
+        showTooltip(e.trigger, uiText('Copied!'));
     });
 
     clipboardSnippets.on('error', function(e) {
-        showTooltip(e.trigger, 'Clipboard error!');
+        showTooltip(e.trigger, uiText('Clipboard error!'));
     });
 })();
 
@@ -867,4 +873,12 @@ aria-label="Show hidden lines"></button>';
         updateBorder();
         document.addEventListener('scroll', updateBorder, { passive: true });
     })();
+})();
+
+(function languageLinks() {
+    for (const link of document.querySelectorAll('.language-link')) {
+        const names = new Intl.DisplayNames([link.hreflang], { type: 'language' });
+        link.title = names.of(link.hreflang);
+        link.setAttribute('aria-label', link.title);
+    }
 })();

@@ -1,0 +1,283 @@
+//! Books in several languages.
+//!
+//! The translation of a file is next to the original, with the language in its
+//! name: `index.de.adoc` is the German translation of `index.adoc`. The chapters
+//! of the book are always those of `SUMMARY.md`; a translated `SUMMARY.de.md`
+//! only changes their names. Whatever isn't translated is taken from the
+//! original.
+
+use adocbook_html::{AsciidocConfig, AttributeValue, HtmlHandlebars};
+use anyhow::{Context, Result, bail};
+use mdbook_core::book::Book;
+use mdbook_core::config::Config;
+use mdbook_core::utils::fs;
+use mdbook_driver::MDBook;
+use mdbook_renderer::{RenderContext, Renderer};
+use mdbook_summary::{Summary, SummaryItem, parse_summary};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use tracing::info;
+
+/// The `[language]` table in `book.toml`: a table for each language that the
+/// book is translated to.
+pub type Languages = BTreeMap<String, Language>;
+
+/// The settings that differ from the original in a language.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, rename_all = "kebab-case", deny_unknown_fields)]
+pub struct Language {
+    title: Option<String>,
+    description: Option<String>,
+    asciidoc: LanguageAsciidoc,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, rename_all = "kebab-case", deny_unknown_fields)]
+struct LanguageAsciidoc {
+    attributes: BTreeMap<String, AttributeValue>,
+}
+
+/// Checks that the languages can be used for the names of files.
+pub fn check(languages: &Languages, config: &Config, book_dir: &Path) -> Result<()> {
+    for code in languages.keys() {
+        if code.is_empty() || !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            bail!("`{code}` in `[language.{code}]` isn't a language code");
+        }
+        if config.book.language.as_ref() == Some(code) {
+            bail!(
+                "`[language.{code}]` can't be used, because `{code}` is already the language of the \
+                 book"
+            );
+        }
+        let dir = config.book.src.join(code);
+        if book_dir.join(&dir).exists() {
+            bail!(
+                "`{}` can't exist, because the book in `[language.{code}]` is written to a \
+                 directory with the same name",
+                dir.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The HTML renderer for a book in one or more languages.
+///
+/// The translations are rendered to directories in the directory of the
+/// original, like `book/de`.
+pub struct HtmlRenderer {
+    pub asciidoc: AsciidocConfig,
+    pub languages: Languages,
+}
+
+impl Renderer for HtmlRenderer {
+    fn name(&self) -> &str {
+        "html"
+    }
+
+    fn render(&self, ctx: &RenderContext) -> Result<()> {
+        let links = self
+            .languages
+            .keys()
+            .map(|code| (code.clone(), format!("{code}/")));
+        HtmlHandlebars::new()
+            .with_asciidoc(self.asciidoc.clone())
+            .with_languages(links.collect())
+            .render(ctx)?;
+
+        for (code, language) in &self.languages {
+            self.render_translation(ctx, code, language)
+                .with_context(|| format!("Unable to build the book in the language `{code}`"))?;
+        }
+        Ok(())
+    }
+}
+
+impl HtmlRenderer {
+    fn render_translation(
+        &self,
+        original: &RenderContext,
+        code: &str,
+        language: &Language,
+    ) -> Result<()> {
+        info!("Building the book in the language `{code}`");
+        let src_dir = original.source_dir();
+        let config = translate_config(&original.config, code, language)?;
+        let summary = load_summary(&src_dir, code)?;
+        let mut book = MDBook::load_with_config_and_summary(&original.root, config, summary)?;
+        let chapters = translate_chapters(&mut book.book, &src_dir, code)?;
+        translate_search(&mut book.config, &chapters)?;
+
+        // This is like `MDBook::execute_build_process`, but with another
+        // destination.
+        let (preprocessed_book, preprocess_ctx) = book.preprocess_book(self)?;
+        let mut ctx = RenderContext::new(
+            book.root,
+            preprocessed_book,
+            book.config,
+            original.destination.join(code),
+        );
+        ctx.chapter_titles
+            .extend(preprocess_ctx.chapter_titles.borrow_mut().drain());
+
+        let mut asciidoc = self.asciidoc.clone();
+        asciidoc
+            .attributes
+            .extend(language.asciidoc.attributes.clone());
+
+        let original_code = original.config.book.language.clone().unwrap_or_default();
+        let others = self.languages.keys().filter(|other| *other != code);
+        let mut links = vec![(original_code, "../".to_owned())];
+        links.extend(others.map(|other| (other.clone(), format!("../{other}/"))));
+
+        HtmlHandlebars::new()
+            .with_asciidoc(asciidoc)
+            .with_languages(links)
+            .render(&ctx)
+    }
+}
+
+fn translate_config(original: &Config, code: &str, language: &Language) -> Result<Config> {
+    let mut config = original.clone();
+    config.book.language = Some(code.to_owned());
+    // It's derived from the language.
+    config.book.text_direction = None;
+    if let Some(title) = &language.title {
+        config.book.title = Some(title.clone());
+    }
+    if let Some(description) = &language.description {
+        config.book.description = Some(description.clone());
+    }
+    let site_url = config.html_config().and_then(|html| html.site_url);
+    let site_url = site_url.as_deref().unwrap_or("/").trim_end_matches('/');
+    config.set("output.html.site-url", format!("{site_url}/{code}/"))?;
+    Ok(config)
+}
+
+/// Loads `SUMMARY.md` with the names of the translated one.
+fn load_summary(src_dir: &Path, code: &str) -> Result<Summary> {
+    let load = |path: PathBuf| {
+        let content = fs::read_to_string(&path)?;
+        parse_summary(&content)
+            .with_context(|| format!("Summary parsing failed for `{}`", path.display()))
+    };
+    let mut summary = load(src_dir.join("SUMMARY.md"))?;
+    let translation = src_dir.join(format!("SUMMARY.{code}.md"));
+    if translation.exists() {
+        let mut names = HashMap::new();
+        for_each_name(&mut load(translation)?, &mut |key, name| {
+            names.insert(key, name.clone());
+        });
+        for_each_name(&mut summary, &mut |key, name| {
+            if let Some(translation) = names.remove(&key) {
+                *name = translation;
+            }
+        });
+    }
+    Ok(summary)
+}
+
+/// Identifies an item of `SUMMARY.md` that has a name.
+#[derive(PartialEq, Eq, Hash)]
+enum NameKey {
+    Chapter(PathBuf),
+    /// The position among the drafts.
+    Draft(usize),
+    /// The position among the titles of parts.
+    Part(usize),
+}
+
+fn for_each_name(summary: &mut Summary, f: &mut dyn FnMut(NameKey, &mut String)) {
+    fn visit(
+        items: &mut [SummaryItem],
+        drafts: &mut usize,
+        parts: &mut usize,
+        f: &mut dyn FnMut(NameKey, &mut String),
+    ) {
+        for item in items {
+            match item {
+                SummaryItem::Link(link) => {
+                    let key = match &link.location {
+                        Some(location) => NameKey::Chapter(location.clone()),
+                        None => {
+                            *drafts += 1;
+                            NameKey::Draft(*drafts)
+                        }
+                    };
+                    f(key, &mut link.name);
+                    visit(&mut link.nested_items, drafts, parts, f);
+                }
+                SummaryItem::PartTitle(title) => {
+                    *parts += 1;
+                    f(NameKey::Part(*parts), title);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let (mut drafts, mut parts) = (0, 0);
+    for items in [
+        &mut summary.prefix_chapters,
+        &mut summary.numbered_chapters,
+        &mut summary.suffix_chapters,
+    ] {
+        visit(items, &mut drafts, &mut parts, f);
+    }
+}
+
+/// Replaces the chapters by their translations.
+///
+/// Returns the source files of the translated chapters and of their
+/// translations.
+fn translate_chapters(
+    book: &mut Book,
+    src_dir: &Path,
+    code: &str,
+) -> Result<Vec<(PathBuf, PathBuf)>> {
+    let mut translated = Vec::new();
+    let mut missing = Vec::new();
+    let mut result = Ok(());
+    book.for_each_chapter_mut(|chapter| {
+        let Some(original) = chapter.source_path.clone() else {
+            return;
+        };
+        let extension = original.extension().unwrap_or_default().to_string_lossy();
+        let translation = original.with_extension(format!("{code}.{extension}"));
+        if !src_dir.join(&translation).exists() {
+            missing.push(original.display().to_string());
+            return;
+        }
+        match fs::read_to_string(src_dir.join(&translation)) {
+            Ok(content) => {
+                chapter.content = content.trim_start_matches('\u{feff}').to_owned();
+                chapter.source_path = Some(translation.clone());
+                translated.push((original, translation));
+            }
+            Err(e) => result = Err(e),
+        }
+    });
+    result?;
+    if !missing.is_empty() {
+        info!(
+            "Chapters that aren't translated to `{code}`: {}",
+            missing.join(", ")
+        );
+    }
+    Ok(translated)
+}
+
+/// Adjusts the search settings of chapters, which refer to their source files.
+fn translate_search(config: &mut Config, chapters: &[(PathBuf, PathBuf)]) -> Result<()> {
+    let Some(mut search) = config.html_config().and_then(|html| html.search) else {
+        return Ok(());
+    };
+    for (original, translation) in chapters {
+        if let Some(settings) = search.chapter.remove(&*original.to_string_lossy()) {
+            let translation = translation.to_string_lossy().into_owned();
+            search.chapter.insert(translation, settings);
+        }
+    }
+    config.set("output.html.search", search)
+}

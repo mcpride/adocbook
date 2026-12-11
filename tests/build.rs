@@ -209,6 +209,198 @@ fn invalid_config() {
     );
 }
 
+/// A book in English and German.
+const BILINGUAL: &[(&str, &str)] = &[
+    (
+        "book.toml",
+        "[book]\ntitle = \"Book\"\n\n[asciidoc.attributes]\na = 1\nb = 1\n\n\
+         [language.de]\ntitle = \"Buch\"\nasciidoc.attributes = { b = 2, note-caption = \"Notiz\" }\n",
+    ),
+    (
+        "src/SUMMARY.md",
+        "# Summary\n\n[Home](README.adoc)\n\n# Part\n\n- [One](sub/one.adoc)\n  - [Draft]()\n- [Two](two.md)\n",
+    ),
+    (
+        "src/SUMMARY.de.md",
+        "# Inhalt\n\n[Start](README.adoc)\n\n# Teil\n\n- [Eins](sub/one.adoc)\n  - [Entwurf]()\n",
+    ),
+    ("src/README.adoc", "= Home\n\nxref:sub/one.adoc[One]\n"),
+    (
+        "src/README.de.adoc",
+        "\u{feff}= Start\n\nNOTE: Values {a}-{b}\n\nxref:sub/one.adoc[Eins]\n",
+    ),
+    ("src/sub/one.adoc", "= One\n\ninclude::../part.txt[]\n"),
+    ("src/sub/one.de.adoc", "= Eins\n\ninclude::../part.txt[]\n"),
+    ("src/two.md", "# Two\n\nEnglish\n"),
+    ("src/part.txt", "Included\n"),
+];
+
+#[test]
+fn languages() {
+    let dir = book(BILINGUAL);
+    let log = build(&dir);
+    assert_contains(&log, "Chapters that aren't translated to `de`: two.md");
+
+    let home = read(&dir, "book/index.html");
+    assert_contains(&home, "<html lang=\"en\"");
+    assert_contains(&home, "<title>Home - Book</title>");
+    assert_contains(&home, r#"href="de/index.html" hreflang="de""#);
+    assert_contains(
+        &read(&dir, "book/sub/one.html"),
+        r#"href="../de/sub/one.html" hreflang="de""#,
+    );
+    assert_contains(&read(&dir, "book/print.html"), r#"href="de/print.html""#);
+
+    let home = read(&dir, "book/de/index.html");
+    assert_contains(&home, "<html lang=\"de\"");
+    assert_contains(&home, "<title>Start - Buch</title>");
+    assert_contains(&home, r#"<h1 id="start">"#);
+    assert_contains(&home, "<span>Notiz</span>");
+    assert_contains(&home, "Values 1-2");
+    assert_contains(&home, r#"<a href="sub/one.html">Eins</a>"#);
+    assert_contains(&home, r#"href="../index.html" hreflang="en""#);
+    let one = read(&dir, "book/de/sub/one.html");
+    assert_contains(&one, "Included");
+    assert_contains(&one, r#"href="../../sub/one.html" hreflang="en""#);
+    assert_contains(&read(&dir, "book/de/print.html"), r#"href="../print.html""#);
+
+    // Names that aren't translated are those of the original.
+    let toc = read(&dir, "book/de/toc.html");
+    for name in ["Start", "Teil", "Eins", "Entwurf", "Two"] {
+        assert_contains(&toc, name);
+    }
+    assert_contains(&read(&dir, "book/de/two.html"), "English");
+    assert!(!dir.path().join("book/README.de.adoc").exists());
+}
+
+#[test]
+fn texts_in_other_languages() {
+    let files = [
+        (
+            "book.toml",
+            "[book]\nlanguage = \"de-AT\"\n\n[language.fr]\n",
+        ),
+        ("src/SUMMARY.md", "- [A](a.adoc)\n- [B](b.md)\n"),
+        (
+            "src/a.adoc",
+            "= A\n\nTIP: x.footnote:[y]\n\n.T\n|===\n|x\n|===\n",
+        ),
+        ("src/b.md", "# B\n\n> [!TIP]\n> x\n"),
+    ];
+    let dir = book(&files);
+    build(&dir);
+    for (path, texts) in [
+        (
+            "book/a.html",
+            &[
+                r#"placeholder="Im Buch suchen …""#,
+                r#"title="Suchen (`/`)""#,
+                r#"title="Nächstes Kapitel""#,
+                "Mit <kbd>S</kbd> oder <kbd>/</kbd> im Buch suchen",
+                "<span>Tipp</span>",
+                r#"title="Fußnote anzeigen""#,
+                "Tabelle 1. T",
+            ][..],
+        ),
+        ("book/b.html", &[r#"title="Vorheriges Kapitel""#, "Tipp"]),
+        (
+            "book/404.html",
+            &[
+                "<title>Seite nicht gefunden</title>",
+                "Seite nicht gefunden (404)",
+            ],
+        ),
+        // Languages without a translation are in English.
+        (
+            "book/fr/a.html",
+            &[
+                r#"placeholder="Search this book ...""#,
+                "<span>Tip</span>",
+                "Table 1. T",
+            ],
+        ),
+        ("book/fr/b.html", &["Tip"]),
+    ] {
+        let html = read(&dir, path);
+        for text in texts {
+            assert_contains(&html, text);
+        }
+    }
+    // The scripts get their texts from `toc.js`.
+    for (path, expected) in [
+        ("book", r#""Copied!":"Kopiert!""#),
+        ("book/fr", "window.ui_texts = {};"),
+    ] {
+        let toc = fs::read_dir(dir.path().join(path))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| {
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                name.starts_with("toc-") && name.ends_with(".js")
+            })
+            .unwrap();
+        assert_contains(&fs::read_to_string(toc).unwrap(), expected);
+    }
+}
+
+#[test]
+fn several_languages_and_settings() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[language.de]\n[language.fr]\n\n[output.html]\n\
+             site-url = \"/site/\"\nedit-url-template = \"edit/{path}\"\n\n\
+             [output.html.search.chapter]\n\"a.adoc\" = { enable = false }\n",
+        ),
+        ("src/SUMMARY.md", "- [A](a.adoc)\n"),
+        ("src/a.adoc", "= A\n"),
+        (
+            "src/a.fr.adoc",
+            "= Fr\n\n{unknown\n\ninclude::missing.adoc[]\n",
+        ),
+    ]);
+    let log = build(&dir);
+    assert_contains(&log, "src/a.fr.adoc:5");
+    let html = read(&dir, "book/fr/a.html");
+    assert_contains(&html, r#"href="../a.html" hreflang="en""#);
+    assert_contains(&html, r#"href="../de/a.html" hreflang="de""#);
+    assert!(!html.contains(r#"hreflang="fr""#));
+    assert_contains(&html, "edit/src/a.fr.adoc");
+    assert_contains(
+        &read(&dir, "book/fr/404.html"),
+        r#"<base href="/site/fr/">"#,
+    );
+    assert_contains(&read(&dir, "book/404.html"), r#"<base href="/site/">"#);
+}
+
+#[test]
+fn invalid_languages() {
+    for (config, dir_name, error) in [
+        (
+            "[language.en]\n",
+            "src",
+            "`en` is already the language of the book",
+        ),
+        ("[language.\"../x\"]\n", "src", "isn't a language code"),
+        ("[language.de]\n", "src/de", "can't exist"),
+        (
+            "[language.de]\nunknown = 1\n",
+            "src",
+            "unknown field `unknown`",
+        ),
+    ] {
+        let dir = book(&[
+            ("book.toml", config),
+            ("src/SUMMARY.md", "- [A](a.adoc)\n"),
+            ("src/a.adoc", "= A\n"),
+            (&format!("{dir_name}/file.txt"), ""),
+        ]);
+        let output = adocbook(dir.path(), &["build"]);
+        assert!(!output.status.success(), "{config}");
+        assert_contains(&String::from_utf8_lossy(&output.stderr), error);
+    }
+}
+
 #[test]
 fn missing_chapters_are_created() {
     let dir = book(&[(

@@ -15,6 +15,7 @@ use tracing::{error, info};
 
 mod book;
 mod cmd;
+mod language;
 
 const VERSION: &str = concat!("v", clap::crate_version!());
 

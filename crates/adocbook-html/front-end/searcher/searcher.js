@@ -13,6 +13,11 @@ window.search = window.search || {};
         return;
     }
 
+    // Returns a text of the user interface in the language of the book.
+    function uiText(text) {
+        return window.ui_texts?.[text] ?? text;
+    }
+
     // eslint-disable-next-line max-len
     // IE 11 Compatibility from https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/startsWith
     if (!String.prototype.startsWith) {
@@ -129,13 +134,15 @@ window.search = window.search || {};
     })();
 
     function formatSearchMetric(count, searchterm) {
+        let text;
         if (count === 1) {
-            return count + ' search result for \'' + searchterm + '\':';
+            text = uiText('%d search result for \'%s\':');
         } else if (count === 0) {
-            return 'No search results for \'' + searchterm + '\'.';
+            text = uiText('No search results for \'%s\'.');
         } else {
-            return count + ' search results for \'' + searchterm + '\':';
+            text = uiText('%d search results for \'%s\':');
         }
+        return text.replace('%d', count).replace('%s', () => searchterm);
     }
 
     function formatSearchResult(result, searchterms) {
@@ -157,7 +164,7 @@ window.search = window.search || {};
             + '#' + url[1] + '" aria-details="mdbook-teaser_' + teaser_count + '">'
             + result.doc.breadcrumbs + '</a>'
             + '<span class="teaser" id="mdbook-teaser_' + teaser_count
-            + '" aria-label="Search Result Teaser">' + teaser + '</span>';
+            + '" aria-label="' + uiText('Search Result Teaser') + '">' + teaser + '</span>';
     }
 
     function makeTeaser(body, searchterms) {
