@@ -4,8 +4,8 @@ language = "en"
 
 [output.html]
 no-section-label = true
-site-url = "/adocBook/"
-git-repository-url = "https://github.com/mcpride/adocBook"
+site-url = "/adocbook/"
+git-repository-url = "https://github.com/mcpride/adocbook"
 
 [output.html.fold]
 enable = true

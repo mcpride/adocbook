@@ -1,6 +1,6 @@
 # adocBook
 
-[![CI](https://github.com/mcpride/adocBook/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpride/adocBook/actions/workflows/ci.yml)
+[![CI](https://github.com/mcpride/adocbook/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpride/adocbook/actions/workflows/ci.yml)
 
 adocBook turns AsciiDoc files into an online book with navigation, search and
 themes. It's based on [mdBook](https://github.com/rust-lang/mdBook) 0.5.4 and
@@ -28,7 +28,7 @@ The pages update whenever you save a change. To only write the HTML files, run
 `adocbook build my-book`.
 
 See what it looks like in the
-[sample book](https://mcpride.github.io/adocBook/), which is in English and
+[sample book](https://mcpride.github.io/adocbook/), which is in English and
 German. Its source is in [`example/`](example/).
 
 ## Differences from mdBook

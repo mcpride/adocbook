@@ -1,7 +1,7 @@
 # Sample book
 
 This book shows what adocBook can do, in English and German. You can read it
-[online](https://mcpride.github.io/adocBook/). To build it yourself, run this in
+[online](https://mcpride.github.io/adocbook/). To build it yourself, run this in
 the directory of this file:
 
 ```sh
