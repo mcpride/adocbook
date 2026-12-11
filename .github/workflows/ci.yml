@@ -1,11 +1,11 @@
 name: CI
 
-# Every push and pull request checks the code on Windows, Linux and macOS and builds the sample
-# book. A push to main then publishes the sample book on GitHub Pages and runs semantic-release: it
-# derives the next version from the Conventional Commits since the last `v*` tag, updates
-# CHANGELOG.md, Cargo.toml and Cargo.lock, commits and tags the release and creates a draft GitHub
-# release. The build jobs compile the tagged commit on every platform and attach the archives, and
-# the publish job publishes the release once all of them are attached.
+# Every push and pull request checks the code on Windows and Linux and builds the sample book. A
+# push to main then publishes the sample book on GitHub Pages and runs semantic-release: it derives
+# the next version from the Conventional Commits since the last `v*` tag, updates CHANGELOG.md,
+# Cargo.toml and Cargo.lock, commits and tags the release and creates a draft GitHub release. The
+# build jobs compile the tagged commit on every platform and attach the archives, and the publish
+# job publishes the release once all of them are attached.
 on:
   push:
     branches: [main]
@@ -33,7 +33,8 @@ jobs:
         include:
           - { name: windows, os: windows-latest }
           - { name: linux, os: ubuntu-latest }
-          - { name: macos, os: macos-latest }
+          # Off for now, because GitHub often has no macOS runner available:
+          # - { name: macos, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -160,7 +161,8 @@ jobs:
           - { target: x86_64-pc-windows-msvc, os: windows-latest }
           # The oldest supported runner, so the binary also runs on older glibc versions.
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: aarch64-apple-darwin, os: macos-latest }
+          # Off for now, see above:
+          # - { target: aarch64-apple-darwin, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:

@@ -10,11 +10,11 @@ A book can mix AsciiDoc and Markdown chapters.
 
 ## Getting started
 
-Download adocBook for Windows, Linux or macOS from the
+Download adocBook for Windows or Linux from the
 [latest release](https://github.com/mcpride/adocbook/releases/latest) and unpack
 it into a directory that's in your `PATH`.
 
-Or build it yourself. This needs
+On macOS, or if you prefer, build it yourself. This needs
 [Rust](https://www.rust-lang.org/tools/install) 1.88 or later:
 
 ```sh

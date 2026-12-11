@@ -4,4 +4,4 @@
 
 ### Features
 
-* ready-made programs for Windows, Linux and macOS ([28fb7a9](https://github.com/mcpride/adocbook/commit/28fb7a9897a272662778cfe14c3dddb54e5d2719))
+* ready-made programs for Windows and Linux ([28fb7a9](https://github.com/mcpride/adocbook/commit/28fb7a9897a272662778cfe14c3dddb54e5d2719))
