@@ -1,0 +1,23 @@
+[book]
+title = "adocBook – Beispiel"
+language = "de"
+
+[output.html]
+no-section-label = true
+
+[output.html.fold]
+enable = true
+level = 1
+
+# Dokument-Attribute für alle AsciiDoc-Kapitel. Ein `@` am Ende erlaubt es den
+# Kapiteln, den Wert zu ändern.
+[asciidoc.attributes]
+produkt = "adocBook"
+experimental = true
+note-caption = "Hinweis"
+tip-caption = "Tipp"
+important-caption = "Wichtig"
+warning-caption = "Warnung"
+caution-caption = "Vorsicht"
+table-caption = "Tabelle"
+example-caption = false

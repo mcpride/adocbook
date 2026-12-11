@@ -1,0 +1,3 @@
+= Erster Artikel
+
+Zurück zur xref:../README.adoc[Startseite].

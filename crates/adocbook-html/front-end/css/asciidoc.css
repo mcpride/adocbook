@@ -1,0 +1,196 @@
+/* Styles for the elements that only exist in AsciiDoc.
+
+   The markup is the one of Asciidoctor, except that the class `content` is
+   renamed to `adoc-content`, and that admonitions are converted to the markup
+   of mdBook (see `.blockquote-tag` in general.css). */
+
+/* Block titles */
+
+.listingblock > .title,
+.literalblock > .title,
+.exampleblock > .title,
+.imageblock > .title,
+.videoblock > .title,
+.audioblock > .title,
+.openblock > .title,
+.paragraph > .title,
+.quoteblock > .title,
+.verseblock > .title,
+.stemblock > .title,
+.ulist > .title,
+.olist > .title,
+.dlist > .title,
+.hdlist > .title,
+.colist > .title,
+.tableblock > caption.title {
+    margin-block: 1em 0.4em;
+    font-size: 0.9em;
+    font-style: italic;
+    text-align: start;
+}
+.imageblock > .title {
+    margin-block: 0.4em 1em;
+}
+
+/* Code callouts */
+
+.conum[data-value] {
+    display: inline-block;
+    box-sizing: border-box;
+    min-width: 1.6em;
+    height: 1.6em;
+    padding-inline: 0.2em;
+    border-radius: 0.8em;
+    background-color: var(--fg);
+    color: var(--bg);
+    font-family: "Open Sans", sans-serif;
+    font-size: 0.8em;
+    font-style: normal;
+    font-weight: bold;
+    line-height: 1.6em;
+    text-align: center;
+    user-select: none;
+}
+.conum[data-value]::after {
+    content: attr(data-value);
+}
+.conum[data-value] + b {
+    display: none;
+}
+.colist table {
+    margin: 0;
+}
+.colist td {
+    padding: 2px 6px 2px 0;
+    border: none;
+    vertical-align: top;
+}
+.content .colist tr {
+    background-color: transparent;
+}
+
+/* Tables */
+
+table.stretch {
+    width: 100%;
+}
+table.tableblock {
+    margin-block: 1em;
+}
+table.fit-content {
+    margin-inline: 0;
+}
+table.tableblock th {
+    padding: 3px 20px;
+}
+th.tableblock,
+td.tableblock {
+    border: 1px solid var(--table-border-color);
+}
+td.tableblock > p.tableblock {
+    margin-block: 0.3em;
+}
+table.grid-none .tableblock,
+table.grid-rows .tableblock {
+    border-inline-style: none;
+}
+table.grid-none .tableblock,
+table.grid-cols .tableblock {
+    border-block-style: none;
+}
+.halign-left { text-align: start; }
+.halign-center { text-align: center; }
+.halign-right { text-align: end; }
+th.valign-top, td.valign-top { vertical-align: top; }
+th.valign-middle, td.valign-middle { vertical-align: middle; }
+th.valign-bottom, td.valign-bottom { vertical-align: bottom; }
+
+/* Blocks */
+
+.sidebarblock {
+    margin-block: 1.5em;
+    padding: 0 20px;
+    border: 1px solid var(--quote-border);
+    border-radius: 4px;
+    background-color: var(--quote-bg);
+}
+.sidebarblock > .adoc-content > .title {
+    margin-block-start: 1em;
+    font-weight: 600;
+}
+.exampleblock > .adoc-content {
+    padding: 0 20px;
+    border: 1px solid var(--quote-border);
+    border-radius: 4px;
+}
+.quoteblock > .attribution,
+.verseblock > .attribution {
+    margin-block-end: 1.5em;
+    font-size: 0.9em;
+    text-align: end;
+}
+.verseblock > pre {
+    padding: 10px 20px;
+    border-inline-start: 4px solid var(--quote-border);
+    font-family: inherit;
+    white-space: pre-wrap;
+}
+.blockquote-tag > :last-child {
+    margin-block-end: 2px;
+}
+details > summary.title {
+    cursor: pointer;
+}
+details > .adoc-content {
+    padding-inline-start: 20px;
+}
+.lead {
+    font-size: 1.15em;
+}
+
+/* Lists */
+
+.ulist li > p,
+.olist li > p,
+.colist td > p,
+.hdlist td > p {
+    margin-block: 0.25em;
+}
+.ulist.checklist > ul {
+    padding-inline-start: 1em;
+    list-style: none;
+}
+.hdlist td {
+    padding: 3px 20px 3px 0;
+    border: none;
+    vertical-align: top;
+}
+.hdlist table {
+    margin-inline: 0;
+}
+.content .hdlist tr {
+    background-color: transparent;
+}
+.hdlist1 {
+    font-weight: bold;
+}
+
+/* Images, roles and UI macros */
+
+.text-left { text-align: start; }
+.text-center { text-align: center; }
+.text-right { text-align: end; }
+.underline { text-decoration: underline; }
+.line-through { text-decoration: line-through; }
+.nobreak, .nowrap { white-space: nowrap; }
+.big { font-size: larger; }
+.small { font-size: smaller; }
+b.button::before { content: "["; }
+b.button::after { content: "]"; }
+.menuseq .caret { font-weight: bold; }
+
+/* Footnotes */
+
+#footnotes {
+    font-size: 0.9em;
+}

@@ -1,0 +1,72 @@
+= Blöcke
+
+== Hinweise
+
+NOTE: Ein Hinweis in einer Zeile mit `Code`.
+
+.Mit Titel
+[WARNING]
+====
+Ein Block mit Liste:
+
+* eins
+* zwei
+====
+
+TIP: Ein Tipp.
+
+IMPORTANT: Wichtig.
+
+CAUTION: Vorsicht!
+
+[#callouts]
+== Code
+
+.Eingebunden mit Tag
+[source,rust]
+----
+include::../../code/hallo.rs[tag=main]
+----
+<1> Gibt _Hallo!_ aus.
+
+[source,json]
+----
+{ "name": "adocBook" }
+----
+
+ Ein Absatz mit Einrückung
+
+----
+Listing ohne Sprache
+----
+
+== Weitere Blöcke
+
+.Seitenleiste
+****
+Text in einer Seitenleiste.
+****
+
+.Beispiel
+====
+Ein Beispiel.
+====
+
+[quote,Antoine de Saint-Exupéry,Wind Sand und Sterne]
+____
+Vollkommenheit entsteht, wenn man nichts mehr weglassen kann.
+____
+
+.Aufklappen
+[%collapsible]
+====
+Versteckter Text.
+====
+
+Tasten kbd:[Strg+S], Menü menu:Datei[Speichern], Knopf btn:[OK].
+
+Ein Satz mit Fußnote.footnote:[Die Fußnote.]
+
+ifdef::env-adocbook[]
+Dieser Absatz erscheint nur in adocBook.
+endif::[]
