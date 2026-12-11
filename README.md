@@ -121,9 +121,7 @@ You can translate the files by hand or with a tool. The sample book uses
   `src/html/asciidoc.rs` and `front-end/css/asciidoc.css`, and changes as little
   as possible elsewhere.
 - [asciidoc-html5](https://github.com/asciidoc-rs/asciidoc-html5) converts
-  AsciiDoc to HTML. Its parser, asciidoc-parser, comes from
-  [a fork](https://github.com/mcpride/asciidoc-parser/tree/adocbook) with fixes
-  that aren't released yet.
+  AsciiDoc to HTML.
 - Everything else is a regular dependency on mdBook's crates.
 
 ## Releases
