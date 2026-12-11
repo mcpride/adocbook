@@ -60,6 +60,13 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 walkdir = "2.5.0"
 
+# Fork of asciidoc-parser 0.31.2 with fixes that aren't released yet:
+# https://github.com/asciidoc-rs/asciidoc-parser/issues/1420 (lists)
+# https://github.com/asciidoc-rs/asciidoc-parser/issues/1421 (example numbers)
+# Remove this once a release contains both.
+[patch.crates-io]
+asciidoc-parser = { git = "https://github.com/mcpride/asciidoc-parser", branch = "adocbook" }
+
 [package]
 name = "adocbook"
 version.workspace = true
