@@ -1,0 +1,338 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<document version="4.0.374" scan="2" scanned="20261211154157" date="20261211154157">
+  <lang id="en"/>
+  <lang id="de"/>
+  <source class="TMarkdownSource" name="src\*.md" original="en" subdirs="1" dialect="mdbook">
+    <node class="TMarkdownNode" name="SUMMARY.md" state="0" created="20261211154156">
+      <row id="Summary" state="0" created="20261211154156">
+        <native>Summary</native>
+        <lang id="de" date="20261211154157" status="3">Inhalt</lang>
+      </row>
+      <row id="[Home](README.adoc)" state="0" created="20261211154156">
+        <native>[Home](README.adoc)</native>
+        <lang id="de" date="20261211154157" status="3">[Startseite](README.adoc)</lang>
+      </row>
+      <row id="[Blog](blog/index.adoc)" state="0" created="20261211154156">
+        <native>[Blog](blog/index.adoc)</native>
+        <lang id="de" date="20261211154157" status="3">[Blog](blog/index.adoc)</lang>
+      </row>
+      <row id="[First post](blog/first-post.adoc)" state="0" created="20261211154156">
+        <native>[First post](blog/first-post.adoc)</native>
+        <lang id="de" date="20261211154157" status="3">[Erster Artikel](blog/first-post.adoc)</lang>
+      </row>
+      <row id="[Projects](projects/index.adoc)" state="0" created="20261211154156">
+        <native>[Projects](projects/index.adoc)</native>
+        <lang id="de" date="20261211154157" status="3">[Projekte](projects/index.adoc)</lang>
+      </row>
+      <row id="[Project A](projects/project-a/index.adoc)" state="0" created="20261211154156">
+        <native>[Project A](projects/project-a/index.adoc)</native>
+        <lang id="de" date="20261211154157" status="3">[Projekt A](projects/project-a/index.adoc)</lang>
+      </row>
+      <row id="[Blocks](projects/project-a/blocks.adoc)" state="0" created="20261211154156">
+        <native>[Blocks](projects/project-a/blocks.adoc)</native>
+        <lang id="de" date="20261211154157" status="3">[Blöcke](projects/project-a/blocks.adoc)</lang>
+      </row>
+      <row id="[Lists and tables](projects/project-a/lists.adoc)" state="0" created="20261211154156">
+        <native>[Lists and tables](projects/project-a/lists.adoc)</native>
+        <lang id="de" date="20261211154157" status="3">[Listen und Tabellen](projects/project-a/lists.adoc)</lang>
+      </row>
+      <row id="[Markdown chapter](markdown.md)" state="0" created="20261211154156">
+        <native>[Markdown chapter](markdown.md)</native>
+        <lang id="de" date="20261211154157" status="3">[Markdown-Kapitel](markdown.md)</lang>
+      </row>
+    </node>
+    <node class="TMarkdownNode" name="markdown.md" state="0" created="20261211154156">
+      <row id="Markdown Chapter" state="0" created="20261211154156">
+        <native>Markdown Chapter</native>
+        <lang id="de" date="20261211154157" status="3">Markdown-Kapitel</lang>
+      </row>
+      <row id="Back to the [blocks](projects/project-a/blocks.adoc##callouts)." state="0" created="20261211154156">
+        <native>Back to the [blocks](projects/project-a/blocks.adoc##callouts).</native>
+        <lang id="de" date="20261211154157" status="3">Zurück zu den [Blöcken](projects/project-a/blocks.adoc##callouts).</lang>
+      </row>
+      <row id="A note in Markdown." state="0" created="20261211154156">
+        <native>A note in Markdown.</native>
+        <lang id="de" date="20261211154157" status="3">Ein Hinweis in Markdown.</lang>
+      </row>
+    </node>
+  </source>
+  <source class="TAsciiDocSource" name="src\*.adoc" original="en" subdirs="1">
+    <node class="TAsciiDocNode" name="README.adoc" state="0" created="20261211154156">
+      <row id="Welcome" state="0" created="20261211154156">
+        <native>Welcome</native>
+        <lang id="de" date="20261211154157" status="3">Willkommen</lang>
+      </row>
+      <row id="This is a book made with *{product}*. Its chapters are written in AsciiDoc, xref:markdown.md[one of them in Markdown]." state="0" created="20261211154156">
+        <native>This is a book made with *{product}*. Its chapters are written in AsciiDoc, xref:markdown.md[one of them in Markdown].</native>
+        <lang id="de" date="20261211154157" status="3">Dies ist ein Buch mit *{product}*. Die Kapitel sind in AsciiDoc geschrieben, xref:markdown.md[eines in Markdown].</lang>
+      </row>
+      <row id="xref:blog/index.adoc[Blog]" state="0" created="20261211154156">
+        <native>xref:blog/index.adoc[Blog]</native>
+        <lang id="de" date="20261211154157" status="3">xref:blog/index.adoc[Blog]</lang>
+      </row>
+      <row id="xref:projects/index.adoc[Projects]" state="0" created="20261211154156">
+        <native>xref:projects/index.adoc[Projects]</native>
+        <lang id="de" date="20261211154157" status="3">xref:projects/index.adoc[Projekte]</lang>
+      </row>
+      <row id="xref:projects/project-a/blocks.adoc##callouts[Callouts in Project A]" state="0" created="20261211154156">
+        <native>xref:projects/project-a/blocks.adoc##callouts[Callouts in Project A]</native>
+        <lang id="de" date="20261211154157" status="3">xref:projects/project-a/blocks.adoc##callouts[Callouts in Projekt A]</lang>
+      </row>
+    </node>
+    <node class="TAsciiDocNode" name="blog\first-post.adoc" state="0" created="20261211154156">
+      <row id="First Post" state="0" created="20261211154156">
+        <native>First Post</native>
+        <lang id="de" date="20261211154157" status="3">Erster Artikel</lang>
+      </row>
+      <row id="Back to the xref:../README.adoc[home page]." state="0" created="20261211154156">
+        <native>Back to the xref:../README.adoc[home page].</native>
+        <lang id="de" date="20261211154157" status="3">Zurück zur xref:../README.adoc[Startseite].</lang>
+      </row>
+    </node>
+    <node class="TAsciiDocNode" name="blog\index.adoc" state="0" created="20261211154156">
+      <row id="Blog" state="0" created="20261211154156">
+        <native>Blog</native>
+        <lang id="de" date="20261211154157" status="3">Blog</lang>
+      </row>
+      <row id="The latest post: xref:first-post.adoc[First post]." state="0" created="20261211154156">
+        <native>The latest post: xref:first-post.adoc[First post].</native>
+        <lang id="de" date="20261211154157" status="3">Der neueste Artikel: xref:first-post.adoc[Erster Artikel].</lang>
+      </row>
+    </node>
+    <node class="TAsciiDocNode" name="projects\index.adoc" state="0" created="20261211154156">
+      <row id="Projects" state="0" created="20261211154156">
+        <native>Projects</native>
+        <lang id="de" date="20261211154157" status="3">Projekte</lang>
+      </row>
+      <row id="xref:project-a/index.adoc[Project A]" state="0" created="20261211154156">
+        <native>xref:project-a/index.adoc[Project A]</native>
+        <lang id="de" date="20261211154157" status="3">xref:project-a/index.adoc[Projekt A]</lang>
+      </row>
+    </node>
+    <node class="TAsciiDocNode" name="projects\project-a\blocks.adoc" state="0" created="20261211154156">
+      <row id="Blocks" state="0" created="20261211154156">
+        <native>Blocks</native>
+        <lang id="de" date="20261211154157" status="3">Blöcke</lang>
+      </row>
+      <row id="Admonitions" state="0" created="20261211154156">
+        <native>Admonitions</native>
+        <lang id="de" date="20261211154157" status="3">Hinweise</lang>
+      </row>
+      <row id="A note on a single line with `code`." state="0" created="20261211154156">
+        <native>A note on a single line with `code`.</native>
+        <lang id="de" date="20261211154157" status="3">Ein Hinweis in einer Zeile mit `Code`.</lang>
+      </row>
+      <row id="With a title" state="0" created="20261211154156">
+        <native>With a title</native>
+        <lang id="de" date="20261211154157" status="3">Mit Titel</lang>
+      </row>
+      <row id="A block with a list:" state="0" created="20261211154156">
+        <native>A block with a list:</native>
+        <lang id="de" date="20261211154157" status="3">Ein Block mit Liste:</lang>
+      </row>
+      <row id="one" state="0" created="20261211154156">
+        <native>one</native>
+        <lang id="de" date="20261211154157" status="3">eins</lang>
+      </row>
+      <row id="two" state="0" created="20261211154156">
+        <native>two</native>
+        <lang id="de" date="20261211154157" status="3">zwei</lang>
+      </row>
+      <row id="A tip." state="0" created="20261211154156">
+        <native>A tip.</native>
+        <lang id="de" date="20261211154157" status="3">Ein Tipp.</lang>
+      </row>
+      <row id="This is important." state="0" created="20261211154156">
+        <native>This is important.</native>
+        <lang id="de" date="20261211154157" status="3">Das ist wichtig.</lang>
+      </row>
+      <row id="Be careful!" state="0" created="20261211154156">
+        <native>Be careful!</native>
+        <lang id="de" date="20261211154157" status="3">Sei vorsichtig!</lang>
+      </row>
+      <row id="Code" state="0" created="20261211154156">
+        <native>Code</native>
+        <lang id="de" date="20261211154157" status="3">Code</lang>
+      </row>
+      <row id="Included by tag" state="0" created="20261211154156">
+        <native>Included by tag</native>
+        <lang id="de" date="20261211154157" status="3">Eingebunden mit Tag</lang>
+      </row>
+      <row id="include::../../code/hello.rs[tag=main]" state="0" created="20261211154156" note="Code block (rust)" notereadonly="1">
+        <native>include::../../code/hello.rs[tag=main]</native>
+        <lang id="de" date="20261211154157" status="3">include::../../code/hello.de.rs[tag=main]</lang>
+      </row>
+      <row id="Prints _Hello!_" state="0" created="20261211154156">
+        <native>Prints _Hello!_</native>
+        <lang id="de" date="20261211154157" status="3">Gibt _Hallo!_ aus.</lang>
+      </row>
+      <row id="{ &quot;name&quot;: &quot;adocBook&quot; }" state="0" created="20261211154156" note="Code block (json)" notereadonly="1" locked="1">
+        <native>{ "name": "adocBook" }</native>
+      </row>
+      <row id="An indented paragraph" state="0" created="20261211154156" note="Literal paragraph" notereadonly="1">
+        <native>An indented paragraph</native>
+        <lang id="de" date="20261211154157" status="3">Ein Absatz mit Einrückung</lang>
+      </row>
+      <row id="A listing without a language" state="0" created="20261211154156" note="Listing block" notereadonly="1">
+        <native>A listing without a language</native>
+        <lang id="de" date="20261211154157" status="3">Listing ohne Sprache</lang>
+      </row>
+      <row id="More blocks" state="0" created="20261211154156">
+        <native>More blocks</native>
+        <lang id="de" date="20261211154157" status="3">Weitere Blöcke</lang>
+      </row>
+      <row id="Sidebar" state="0" created="20261211154156">
+        <native>Sidebar</native>
+        <lang id="de" date="20261211154157" status="3">Seitenleiste</lang>
+      </row>
+      <row id="Text in a sidebar." state="0" created="20261211154156">
+        <native>Text in a sidebar.</native>
+        <lang id="de" date="20261211154157" status="3">Text in einer Seitenleiste.</lang>
+      </row>
+      <row id="Example" state="0" created="20261211154156">
+        <native>Example</native>
+        <lang id="de" date="20261211154157" status="3">Beispiel</lang>
+      </row>
+      <row id="An example." state="0" created="20261211154156">
+        <native>An example.</native>
+        <lang id="de" date="20261211154157" status="3">Ein Beispiel.</lang>
+      </row>
+      <row id="Perfection is achieved when there is nothing left to take away." state="0" created="20261211154156">
+        <native>Perfection is achieved when there is nothing left to take away.</native>
+        <lang id="de" date="20261211154157" status="3">Vollkommenheit entsteht, wenn man nichts mehr weglassen kann.</lang>
+      </row>
+      <row id="Click to show" state="0" created="20261211154156">
+        <native>Click to show</native>
+        <lang id="de" date="20261211154157" status="3">Aufklappen</lang>
+      </row>
+      <row id="Hidden text." state="0" created="20261211154156">
+        <native>Hidden text.</native>
+        <lang id="de" date="20261211154157" status="3">Versteckter Text.</lang>
+      </row>
+      <row id="Keys kbd:[Ctrl+S], menu menu:File[Save], button btn:[OK]." state="0" created="20261211154156">
+        <native>Keys kbd:[Ctrl+S], menu menu:File[Save], button btn:[OK].</native>
+        <lang id="de" date="20261211154157" status="3">Tasten kbd:[Strg+S], Menü menu:Datei[Speichern], Knopf btn:[OK].</lang>
+      </row>
+      <row id="A sentence with a footnote.footnote:[The footnote.]" state="0" created="20261211154156">
+        <native>A sentence with a footnote.footnote:[The footnote.]</native>
+        <lang id="de" date="20261211154157" status="3">Ein Satz mit Fußnote.footnote:[Die Fußnote.]</lang>
+      </row>
+      <row id="This paragraph only appears in adocBook." state="0" created="20261211154156">
+        <native>This paragraph only appears in adocBook.</native>
+        <lang id="de" date="20261211154157" status="3">Dieser Absatz erscheint nur in adocBook.</lang>
+      </row>
+    </node>
+    <node class="TAsciiDocNode" name="projects\project-a\index.adoc" state="0" created="20261211154156">
+      <row id="Project A" state="0" created="20261211154156">
+        <native>Project A</native>
+        <lang id="de" date="20261211154157" status="3">Projekt A</lang>
+      </row>
+      <row id="See xref:blocks.adoc[Blocks] and xref:lists.adoc##tables[Tables]." state="0" created="20261211154156">
+        <native>See xref:blocks.adoc[Blocks] and xref:lists.adoc##tables[Tables].</native>
+        <lang id="de" date="20261211154157" status="3">Siehe xref:blocks.adoc[Blöcke] und xref:lists.adoc##tables[Tabellen].</lang>
+      </row>
+    </node>
+    <node class="TAsciiDocNode" name="projects\project-a\lists.adoc" state="0" created="20261211154156">
+      <row id="Lists and Tables" state="0" created="20261211154156">
+        <native>Lists and Tables</native>
+        <lang id="de" date="20261211154157" status="3">Listen und Tabellen</lang>
+      </row>
+      <row id="Lists" state="0" created="20261211154156">
+        <native>Lists</native>
+        <lang id="de" date="20261211154157" status="3">Listen</lang>
+      </row>
+      <row id="First" state="0" created="20261211154156">
+        <native>First</native>
+        <lang id="de" date="20261211154157" status="3">Erstens</lang>
+      </row>
+      <row id="Nested" state="0" created="20261211154156">
+        <native>Nested</native>
+        <lang id="de" date="20261211154157" status="3">Unterpunkt</lang>
+      </row>
+      <row id="Second" state="0" created="20261211154156">
+        <native>Second</native>
+        <lang id="de" date="20261211154157" status="3">Zweitens</lang>
+      </row>
+      <row id="Done" state="0" created="20261211154156">
+        <native>Done</native>
+        <lang id="de" date="20261211154157" status="3">Erledigt</lang>
+      </row>
+      <row id="To do" state="0" created="20261211154156">
+        <native>To do</native>
+        <lang id="de" date="20261211154157" status="3">Offen</lang>
+      </row>
+      <row id="Term" state="0" created="20261211154156">
+        <native>Term</native>
+        <lang id="de" date="20261211154157" status="3">Begriff</lang>
+      </row>
+      <row id="Definition" state="0" created="20261211154156">
+        <native>Definition</native>
+        <lang id="de" date="20261211154157" status="3">Definition</lang>
+      </row>
+      <row id="Another term" state="0" created="20261211154156">
+        <native>Another term</native>
+        <lang id="de" date="20261211154157" status="3">Noch ein Begriff</lang>
+      </row>
+      <row id="Another definition" state="0" created="20261211154156">
+        <native>Another definition</native>
+        <lang id="de" date="20261211154157" status="3">Noch eine Definition</lang>
+      </row>
+      <row id="A" state="0" created="20261211154156">
+        <native>A</native>
+        <lang id="de" date="20261211154157" status="3">A</lang>
+      </row>
+      <row id="Alpha" state="0" created="20261211154156">
+        <native>Alpha</native>
+        <lang id="de" date="20261211154157" status="3">Alpha</lang>
+      </row>
+      <row id="B" state="0" created="20261211154156">
+        <native>B</native>
+        <lang id="de" date="20261211154157" status="3">B</lang>
+      </row>
+      <row id="Beta" state="0" created="20261211154156">
+        <native>Beta</native>
+        <lang id="de" date="20261211154157" status="3">Beta</lang>
+      </row>
+      <row id="Tables" state="0" created="20261211154156">
+        <native>Tables</native>
+        <lang id="de" date="20261211154157" status="3">Tabellen</lang>
+      </row>
+      <row id="A table" state="0" created="20261211154156">
+        <native>A table</native>
+        <lang id="de" date="20261211154157" status="3">Eine Tabelle</lang>
+      </row>
+      <row id="Name" state="0" created="20261211154156">
+        <native>Name</native>
+        <lang id="de" date="20261211154157" status="3">Name</lang>
+      </row>
+      <row id="Description" state="0" created="20261211154156">
+        <native>Description</native>
+        <lang id="de" date="20261211154157" status="3">Beschreibung</lang>
+      </row>
+      <row id="Value" state="0" created="20261211154156">
+        <native>Value</native>
+        <lang id="de" date="20261211154157" status="3">Wert</lang>
+      </row>
+      <row id="List" state="0" created="20261211154156">
+        <native>List</native>
+        <lang id="de" date="20261211154157" status="3">Liste</lang>
+      </row>
+      <row id="one" state="0" created="20261211154156">
+        <native>one</native>
+        <lang id="de" date="20261211154157" status="3">eins</lang>
+      </row>
+      <row id="two" state="0" created="20261211154156">
+        <native>two</native>
+        <lang id="de" date="20261211154157" status="3">zwei</lang>
+      </row>
+      <row id="Text" state="0" created="20261211154156">
+        <native>Text</native>
+        <lang id="de" date="20261211154157" status="3">Text</lang>
+      </row>
+      <row id="A paragraph" state="0" created="20261211154156">
+        <native>A paragraph</native>
+        <lang id="de" date="20261211154157" status="3">Ein Absatz</lang>
+      </row>
+    </node>
+  </source>
+</document>

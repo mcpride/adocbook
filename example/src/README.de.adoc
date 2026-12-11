@@ -1,0 +1,8 @@
+= Willkommen
+
+Dies ist ein Buch mit *{product}*. Die Kapitel sind in AsciiDoc
+geschrieben, xref:markdown.md[eines in Markdown].
+
+* xref:blog/index.adoc[Blog]
+* xref:projects/index.adoc[Projekte]
+** xref:projects/project-a/blocks.adoc#callouts[Callouts in Projekt A]

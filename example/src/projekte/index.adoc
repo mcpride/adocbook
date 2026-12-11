@@ -1,3 +1,0 @@
-= Projekte
-
-* xref:projekt-a/index.adoc[Projekt A]

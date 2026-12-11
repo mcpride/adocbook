@@ -1,8 +1,8 @@
-= Willkommen
+= Welcome
 
-Dies ist ein Buch mit *{produkt}*. Die Kapitel sind in AsciiDoc geschrieben,
-xref:markdown.md[eines in Markdown].
+This is a book made with *{product}*. Its chapters are written in AsciiDoc,
+xref:markdown.md[one of them in Markdown].
 
 * xref:blog/index.adoc[Blog]
-* xref:projekte/index.adoc[Projekte]
-** xref:projekte/projekt-a/bloecke.adoc#callouts[Callouts in Projekt A]
+* xref:projects/index.adoc[Projects]
+** xref:projects/project-a/blocks.adoc#callouts[Callouts in Project A]

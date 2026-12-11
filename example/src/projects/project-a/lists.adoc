@@ -1,0 +1,41 @@
+= Lists and Tables
+
+== Lists
+
+. First
+.. Nested
+. Second
+
+//-
+
+* [x] Done
+* [ ] To do
+
+//-
+
+Term:: Definition
+Another term:: Another definition
+
+//-
+
+[horizontal]
+A:: Alpha
+B:: Beta
+
+[#tables]
+== Tables
+
+.A table
+[%header,cols="1,2a,>1"]
+|===
+|Name |Description |Value
+
+|List
+|* one
+* two
+|1
+
+|Text
+|A paragraph
+|2
+|===

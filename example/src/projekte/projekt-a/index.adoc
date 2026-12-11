@@ -1,3 +1,0 @@
-= Projekt A
-
-Siehe xref:bloecke.adoc[Blöcke] und xref:listen.adoc#tabellen[Tabellen].

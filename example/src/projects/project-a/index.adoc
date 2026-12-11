@@ -1,0 +1,3 @@
+= Project A
+
+See xref:blocks.adoc[Blocks] and xref:lists.adoc#tables[Tables].

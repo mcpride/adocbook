@@ -1,0 +1,3 @@
+= First Post
+
+Back to the xref:../README.adoc[home page].

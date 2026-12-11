@@ -22,7 +22,7 @@ Noch ein Begriff:: Noch eine Definition
 A:: Alpha
 B:: Beta
 
-[#tabellen]
+[#tables]
 == Tabellen
 
 .Eine Tabelle

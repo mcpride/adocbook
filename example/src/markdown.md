@@ -1,6 +1,6 @@
-# Markdown-Kapitel
+# Markdown Chapter
 
-Zurück zu den [Blöcken](projekte/projekt-a/bloecke.adoc#callouts).
+Back to the [blocks](projects/project-a/blocks.adoc#callouts).
 
 > [!NOTE]
-> Ein Hinweis in Markdown.
+> A note in Markdown.

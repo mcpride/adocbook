@@ -1,0 +1,3 @@
+= Blog
+
+Der neueste Artikel: xref:first-post.adoc[Erster Artikel].

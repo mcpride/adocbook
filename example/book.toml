@@ -1,6 +1,6 @@
 [book]
-title = "adocBook – Beispiel"
-language = "de"
+title = "adocBook – Example"
+language = "en"
 
 [output.html]
 no-section-label = true
@@ -9,15 +9,11 @@ no-section-label = true
 enable = true
 level = 1
 
-# Dokument-Attribute für alle AsciiDoc-Kapitel. Ein `@` am Ende erlaubt es den
-# Kapiteln, den Wert zu ändern.
+# Document attributes for all AsciiDoc chapters
 [asciidoc.attributes]
-produkt = "adocBook"
+product = "adocBook"
 experimental = true
-note-caption = "Hinweis"
-tip-caption = "Tipp"
-important-caption = "Wichtig"
-warning-caption = "Warnung"
-caution-caption = "Vorsicht"
-table-caption = "Tabelle"
 example-caption = false
+
+[language.de]
+title = "adocBook – Beispiel"

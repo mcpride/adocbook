@@ -15,9 +15,9 @@ Ein Block mit Liste:
 
 TIP: Ein Tipp.
 
-IMPORTANT: Wichtig.
+IMPORTANT: Das ist wichtig.
 
-CAUTION: Vorsicht!
+CAUTION: Sei vorsichtig!
 
 [#callouts]
 == Code
@@ -25,7 +25,7 @@ CAUTION: Vorsicht!
 .Eingebunden mit Tag
 [source,rust]
 ----
-include::../../code/hallo.rs[tag=main]
+include::../../code/hello.de.rs[tag=main]
 ----
 <1> Gibt _Hallo!_ aus.
 
@@ -52,7 +52,7 @@ Text in einer Seitenleiste.
 Ein Beispiel.
 ====
 
-[quote,Antoine de Saint-Exupéry,Wind Sand und Sterne]
+[quote,Antoine de Saint-Exupéry,Terre des hommes]
 ____
 Vollkommenheit entsteht, wenn man nichts mehr weglassen kann.
 ____

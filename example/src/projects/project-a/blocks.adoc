@@ -1,0 +1,72 @@
+= Blocks
+
+== Admonitions
+
+NOTE: A note on a single line with `code`.
+
+.With a title
+[WARNING]
+====
+A block with a list:
+
+* one
+* two
+====
+
+TIP: A tip.
+
+IMPORTANT: This is important.
+
+CAUTION: Be careful!
+
+[#callouts]
+== Code
+
+.Included by tag
+[source,rust]
+----
+include::../../code/hello.rs[tag=main]
+----
+<1> Prints _Hello!_
+
+[source,json]
+----
+{ "name": "adocBook" }
+----
+
+ An indented paragraph
+
+----
+A listing without a language
+----
+
+== More blocks
+
+.Sidebar
+****
+Text in a sidebar.
+****
+
+.Example
+====
+An example.
+====
+
+[quote,Antoine de Saint-Exupéry,Terre des hommes]
+____
+Perfection is achieved when there is nothing left to take away.
+____
+
+.Click to show
+[%collapsible]
+====
+Hidden text.
+====
+
+Keys kbd:[Ctrl+S], menu menu:File[Save], button btn:[OK].
+
+A sentence with a footnote.footnote:[The footnote.]
+
+ifdef::env-adocbook[]
+This paragraph only appears in adocBook.
+endif::[]
