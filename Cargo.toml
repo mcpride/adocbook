@@ -22,7 +22,7 @@ rust-version = "1.88.0"
 
 # The versions follow mdBook 0.5.4, the version that this is based on.
 [workspace.dependencies]
-adocbook-html = { path = "crates/adocbook-html", version = "0.1.0" }
+adocbook-html = { path = "crates/adocbook-html" }
 anyhow = "1.0.103"
 asciidoc-html5 = "0.2.3"
 asciidoc-parser = "0.31.2"

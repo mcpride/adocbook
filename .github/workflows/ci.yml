@@ -1,7 +1,11 @@
 name: CI
 
 # Every push and pull request checks the code on Windows, Linux and macOS and builds the sample
-# book. A push to main then publishes the sample book on GitHub Pages.
+# book. A push to main then publishes the sample book on GitHub Pages and runs semantic-release: it
+# derives the next version from the Conventional Commits since the last `v*` tag, updates
+# CHANGELOG.md, Cargo.toml and Cargo.lock, commits and tags the release and creates a draft GitHub
+# release. The build jobs compile the tagged commit on every platform and attach the archives, and
+# the publish job publishes the release once all of them are attached.
 on:
   push:
     branches: [main]
@@ -112,3 +116,98 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
+
+  release:
+    name: semantic-release
+    needs: [test, msrv]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One release at a time; a run that is behind origin/main is refused by semantic-release.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write # release commit, tag and GitHub release
+      issues: write # comments on released issues
+      pull-requests: write # comments on released pull requests
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all tags and commits for the version calculation
+          persist-credentials: false # semantic-release pushes with GITHUB_TOKEN itself
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable # for `cargo update`
+      - run: npm ci
+      - id: release
+        run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: release
+    if: needs.release.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+          # The oldest supported runner, so the binary also runs on older glibc versions.
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write # upload release assets
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "true"
+      CARGO_PROFILE_RELEASE_STRIP: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.version }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release --bin adocbook
+      - name: Package and upload
+        shell: bash
+        env:
+          VERSION: v${{ needs.release.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(target/release/adocbook --version)" = "adocbook $VERSION"
+          name="adocbook-$VERSION-$TARGET"
+          mkdir dist
+          cp LICENSE dist/
+          if [ "$RUNNER_OS" = Windows ]; then
+            archive="$name.zip"
+            cp target/release/adocbook.exe dist/
+            (cd dist && 7z a -tzip "../$archive" adocbook.exe LICENSE > /dev/null)
+            sha256sum "$archive" > "$archive.sha256"
+          else
+            archive="$name.tar.gz"
+            cp target/release/adocbook dist/
+            tar -czf "$archive" -C dist adocbook LICENSE
+            shasum -a 256 "$archive" > "$archive.sha256"
+          fi
+          gh release upload "$VERSION" "$archive" "$archive.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    name: publish release
+    needs: [release, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - run: gh release edit "v${{ needs.release.outputs.version }}" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

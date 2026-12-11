@@ -10,11 +10,15 @@ A book can mix AsciiDoc and Markdown chapters.
 
 ## Getting started
 
-You need [Rust](https://www.rust-lang.org/tools/install) 1.88 or later. adocBook
-isn't on crates.io yet, so install it from a checkout of this repository:
+Download adocBook for Windows, Linux or macOS from the
+[latest release](https://github.com/mcpride/adocbook/releases/latest) and unpack
+it into a directory that's in your `PATH`.
+
+Or build it yourself. This needs
+[Rust](https://www.rust-lang.org/tools/install) 1.88 or later:
 
 ```sh
-cargo install --path .
+cargo install --locked --git https://github.com/mcpride/adocbook adocbook
 ```
 
 Then create a book and open it in your browser:
@@ -121,6 +125,22 @@ You can translate the files by hand or with a tool. The sample book uses
   [a fork](https://github.com/mcpride/asciidoc-parser/tree/adocbook) with fixes
   that aren't released yet.
 - Everything else is a regular dependency on mdBook's crates.
+
+## Releases
+
+Every push to `main` goes through
+[semantic-release](https://semantic-release.gitbook.io/). It derives the next
+version from the commit messages, which follow
+[Conventional Commits](https://www.conventionalcommits.org/):
+
+| Commit message                                      | Release               |
+|-----------------------------------------------------|-----------------------|
+| `fix: …`                                            | patch (0.1.0 → 0.1.1) |
+| `feat: …`                                           | minor (0.1.0 → 0.2.0) |
+| `feat!: …` or with a `BREAKING CHANGE:` footer      | major (0.1.0 → 1.0.0) |
+| `docs: …`, `ci: …`, `test: …`, `refactor: …`, …     | none                  |
+
+[`ci.yml`](.github/workflows/ci.yml) describes the steps.
 
 ## License
 
