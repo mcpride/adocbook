@@ -113,11 +113,16 @@ impl StaticFiles {
         }
 
         for input_location in theme.font_files.iter().cloned() {
-            let filename = Path::new("fonts")
-                .join(input_location.file_name().unwrap())
-                .to_str()
-                .with_context(|| "resource file names must be valid utf8")?
-                .to_owned();
+            // Always with "/", also on Windows: `{{ resource "fonts/…" }}` finds
+            // the file under this name.
+            let filename = format!(
+                "fonts/{}",
+                input_location
+                    .file_name()
+                    .unwrap()
+                    .to_str()
+                    .with_context(|| "resource file names must be valid utf8")?
+            );
             this.static_files.push(StaticFile::Additional {
                 input_location,
                 filename,
@@ -270,9 +275,8 @@ mod tests {
     use mdbook_core::utils::fs;
     use tempfile::TempDir;
 
-    #[test]
-    fn test_write_directive() {
-        let theme = Theme {
+    fn empty_theme() -> Theme {
+        Theme {
             index: Vec::new(),
             head: Vec::new(),
             redirect: Vec::new(),
@@ -294,7 +298,12 @@ mod tests {
             toc_html: Vec::new(),
             fonts_css: None,
             font_files: Vec::new(),
-        };
+        }
+    }
+
+    #[test]
+    fn test_write_directive() {
+        let theme = empty_theme();
         let temp_dir = TempDir::with_prefix("mdbook-").unwrap();
         let reference_js = Path::new("static-files-test-case-reference.js");
         let mut html_config = HtmlConfig::default();
@@ -318,5 +327,44 @@ mod tests {
         // book.js winds up empty
         let book_js_content = fs::read_to_string(temp_dir.path().join("book-e3b0c442.js")).unwrap();
         assert_eq!("", book_js_content);
+    }
+
+    #[test]
+    fn test_resource_of_theme_font() {
+        // A font in theme/fonts/ that custom CSS refers to with "fonts/…",
+        // which must work on Windows too.
+        let temp_dir = TempDir::with_prefix("mdbook-").unwrap();
+        let font = temp_dir
+            .path()
+            .join("theme")
+            .join("fonts")
+            .join("font.woff2");
+        fs::write(&font, b"").unwrap();
+        let theme = Theme {
+            font_files: vec![font],
+            ..empty_theme()
+        };
+        let css = Path::new("custom.css");
+        let mut html_config = HtmlConfig::default();
+        html_config.additional_css.push(css.to_owned());
+        fs::write(
+            temp_dir.path().join(css),
+            br#"{{ resource "fonts/font.woff2" }}"#,
+        )
+        .unwrap();
+        let mut static_files = StaticFiles::new(&theme, &html_config, temp_dir.path()).unwrap();
+        static_files.hash_files().unwrap();
+        static_files.write_files(temp_dir.path()).unwrap();
+        let css_file = std::fs::read_dir(temp_dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| {
+                let name = path.file_name().unwrap().to_str().unwrap();
+                name.starts_with("custom-") && name.ends_with(".css")
+            })
+            .unwrap();
+        let css_content = fs::read_to_string(css_file).unwrap();
+        assert_eq!("fonts/font-e3b0c442.woff2", css_content);
+        assert!(temp_dir.path().join("fonts/font-e3b0c442.woff2").exists());
     }
 }
