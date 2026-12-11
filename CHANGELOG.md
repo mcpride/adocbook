@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0](https://github.com/mcpride/adocbook/compare/v0.1.0...v0.2.0) (2026-12-11)
+
+### Features
+
+* install with Cargo from crates.io ([c4da87f](https://github.com/mcpride/adocbook/commit/c4da87fe51499c3b00b9d698c95b4b9c199fb6c9))
+
 ## [0.1.0](https://github.com/mcpride/adocbook/compare/v0.0.0...v0.1.0) (2026-12-11)
 
 ### Features
