@@ -46,6 +46,8 @@ German. Its source is in [`example/`](example/).
 - There's no `test` command.
 - Chapters can be left out of the navigation, see
   [below](#chapters-outside-the-navigation).
+- Chapters can have a date, tags and other metadata, for example for a blog, see
+  [below](#content-collections).
 - If your book has its own `theme/index.hbs`, add this line to its `<head>`:
 
   ```html
@@ -153,6 +155,109 @@ search off for chapters or whole directories:
 "imprint.adoc" = { enable = false }
 "drafts" = { enable = false }
 ```
+
+## Content collections
+
+adocBook can write a list of all chapters with their metadata, for example to
+show the latest blog posts on a page. It's turned off by default:
+
+```toml
+[output.html]
+content-collections = true
+```
+
+In AsciiDoc, the metadata is in the header of the chapter:
+
+```asciidoc
+= My first post
+:author: Jane Doe
+:revdate: 2026-12-31
+:description: What this blog is about
+:page-collection: blog
+:page-tags: rust, asciidoc
+:page-draft:
+```
+
+Markdown doesn't have a header, so a chapter can start with front matter in YAML
+instead. It isn't shown on the page:
+
+```markdown
+---
+author: Jane Doe
+date: 2026-12-31
+description: What this blog is about
+collection: blog
+tags: [rust, asciidoc]
+draft: true
+---
+
+# My first post
+```
+
+Everything is optional. The date has to be like `2026-12-31` or
+`2026-12-31T10:30:00Z`. The title is the heading of the chapter, unless the front
+matter has a `title`. Values that are the same for all AsciiDoc chapters can be
+set in [`[asciidoc.attributes]`](#asciidoc-settings), like `author = "Jane Doe@"`.
+
+The list is in `content-collections.json` in the directory of the book, with the
+latest chapters first and those without a date last:
+
+```json
+{
+  "entries": [
+    {
+      "path": "blog/first-post.adoc",
+      "url": "blog/first-post.html",
+      "title": "My first post",
+      "date": "2026-12-31T00:00:00Z",
+      "author": "Jane Doe",
+      "description": "What this blog is about",
+      "collection": "blog",
+      "tags": ["rust", "asciidoc"],
+      "draft": true,
+      "preview_html": "<p>The first paragraphs, without links and images</p>"
+    }
+  ]
+}
+```
+
+This page lists the posts in the collection `blog`:
+
+```asciidoc
+= Blog
+
+++++
+<ul id="posts"></ul>
+<script type="module">
+  const response = await fetch(path_to_root + 'content-collections.json');
+  const { entries } = await response.json();
+  for (const post of entries) {
+    if (post.collection === 'blog' && !post.draft) {
+      const link = document.createElement('a');
+      link.href = path_to_root + post.url;
+      link.textContent = post.title;
+      const item = document.createElement('li');
+      item.append(link, ' – ', new Date(post.date).toLocaleDateString(document.documentElement.lang));
+      document.getElementById('posts').append(item);
+    }
+  }
+</script>
+++++
+```
+
+- The list has all chapters in `SUMMARY.md`, including
+  [hidden ones](#chapters-outside-the-navigation) and drafts. `page-draft` only
+  sets `draft` in the list. The page is still published.
+- Each [language](#books-in-several-languages) has its own list, like
+  `de/content-collections.json`, with the metadata of the translated chapters.
+  `path_to_root` leads to the one in the language of the page.
+- Browsers don't load the list if you open the HTML files directly. Use
+  `adocbook serve` to see the page.
+
+The format is that of
+[mdbook-content-collections](https://github.com/saylesss88/mdbook-content-collections),
+with `url` in addition. If you used that preprocessor, remove it from `book.toml`
+and delete `src/content-collections.json`.
 
 ## How it's built
 

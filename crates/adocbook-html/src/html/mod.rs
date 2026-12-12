@@ -11,14 +11,17 @@
 //! 3. Serialize the tree to HTML in [`serialize()`].
 
 use crate::locale::Locale;
+use content_collections::{Metadata, take_front_matter};
 use ego_tree::Tree;
-use mdbook_core::book::{Book, Chapter};
+use mdbook_core::book::Chapter;
 use mdbook_core::config::{HtmlConfig, RustEdition};
 use mdbook_markdown::{MarkdownOptions, new_cmark_parser};
+use mdbook_renderer::RenderContext;
 use std::path::{Path, PathBuf};
 
 mod admonitions;
 mod asciidoc;
+mod content_collections;
 mod hide_lines;
 mod print;
 mod serialize;
@@ -31,6 +34,7 @@ pub use asciidoc::{AsciidocConfig, AttributeValue, IncludeScope};
 pub(crate) use asciidoc::{AsciidocContext, is_asciidoc};
 #[cfg(test)]
 pub(crate) use asciidoc::{CAPTIONS, FOOTNOTE_TITLE};
+pub(crate) use content_collections::render_content_collections;
 pub(crate) use hide_lines::{hide_lines, wrap_rust_main};
 pub(crate) use print::render_print_page;
 pub(crate) use serialize::serialize;
@@ -84,9 +88,6 @@ pub(crate) fn render_markdown(text: &str, options: &HtmlRenderOptions<'_>) -> St
 
 /// Renders markdown to a [`Tree`].
 fn build_tree(text: &str, options: &HtmlRenderOptions<'_>) -> Tree<Node> {
-    if let Some(ctx) = &options.asciidoc {
-        return asciidoc::build_tree(text, ctx, options);
-    }
     let events = new_cmark_parser(text, &options.markdown_options);
     tree::MarkdownTreeBuilder::build(options, events)
 }
@@ -98,39 +99,54 @@ pub(crate) struct ChapterTree<'book> {
     pub(crate) html_path: PathBuf,
     /// The chapter tree.
     pub(crate) tree: Tree<Node>,
+    /// What the chapter says about itself.
+    pub(crate) metadata: Metadata,
 }
 
 /// Creates all of the [`ChapterTree`]s for the book.
+///
+/// `front_matter` is whether Markdown chapters can start with metadata.
 pub(crate) fn build_trees<'book>(
-    book: &'book Book,
+    ctx: &'book RenderContext,
     html_config: &HtmlConfig,
-    edition: Option<RustEdition>,
     asciidoc: &AsciidocConfig,
+    front_matter: bool,
     locale: Locale,
-    root: &Path,
     src_dir: &Path,
 ) -> Vec<ChapterTree<'book>> {
-    book.chapters()
+    ctx.book
+        .chapters()
         .map(|ch| {
             let path = ch.path.as_ref().unwrap();
             let html_path = ch.path.as_ref().unwrap().with_extension("html");
-            let mut options = HtmlRenderOptions::new(path, html_config, edition);
+            let mut options = HtmlRenderOptions::new(path, html_config, ctx.config.rust.edition);
             options.locale = locale;
             let source_path = ch.source_path.as_deref().unwrap_or(path);
             if is_asciidoc(source_path) {
                 options.asciidoc = Some(AsciidocContext {
                     config: asciidoc,
-                    root,
+                    root: &ctx.root,
                     src_dir,
                     source_path,
                 });
             }
-            let tree = build_tree(&ch.content, &options);
+            let (tree, metadata) = match &options.asciidoc {
+                Some(ctx) => asciidoc::build_tree(&ch.content, ctx, &options),
+                None => {
+                    let (metadata, content) = if front_matter {
+                        take_front_matter(&ch.content, source_path)
+                    } else {
+                        (Metadata::default(), ch.content.as_str())
+                    };
+                    (build_tree(content, &options), metadata)
+                }
+            };
 
             ChapterTree {
                 chapter: ch,
                 html_path,
                 tree,
+                metadata,
             }
         })
         .collect()

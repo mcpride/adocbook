@@ -1,7 +1,6 @@
 //! Loading of books with support for AsciiDoc and several languages.
 
-use crate::language::{self, HtmlRenderer, Languages};
-use adocbook_html::AsciidocConfig;
+use crate::language::{self, HtmlRenderer};
 use anyhow::{Context, Result};
 use mdbook_core::config::Config;
 use mdbook_core::utils::fs;
@@ -16,10 +15,9 @@ use tracing::debug;
 ///
 /// This is like [`MDBook::load`], but uses the HTML renderer of adocBook.
 pub fn load(book_dir: &Path) -> Result<MDBook> {
-    let (mut config, asciidoc, languages, hidden_chapters) =
-        load_config(&book_dir.join("book.toml"))?;
+    let (mut config, renderer) = load_config(&book_dir.join("book.toml"))?;
     config.update_from_env()?;
-    language::check(&languages, &config, book_dir)?;
+    language::check(&renderer.languages, &config, book_dir)?;
 
     if config.build.create_missing {
         create_missing(&book_dir.join(&config.book.src))?;
@@ -32,44 +30,48 @@ pub fn load(book_dir: &Path) -> Result<MDBook> {
     let mut book = MDBook::load_with_config(book_dir, config)?;
     if has_html {
         // Replaces mdBook's renderer, because it has the same name.
-        book.with_renderer(HtmlRenderer {
-            asciidoc,
-            languages,
-            hidden_chapters,
-        });
+        book.with_renderer(renderer);
     }
     Ok(book)
 }
 
 /// Loads `book.toml`.
 ///
-/// The tables and settings of adocBook have to be removed, because mdBook
-/// doesn't accept unknown ones.
-fn load_config(path: &Path) -> Result<(Config, AsciidocConfig, Languages, Vec<String>)> {
+/// The tables and settings of adocBook, which are for the renderer, have to be
+/// removed, because mdBook doesn't accept unknown ones.
+fn load_config(path: &Path) -> Result<(Config, HtmlRenderer)> {
     if !path.exists() {
         return Ok(Default::default());
     }
     let content = fs::read_to_string(path)?;
     let invalid_config = || format!("Invalid configuration file `{}`", path.display());
     let mut table: toml::Table = toml::from_str(&content).with_context(invalid_config)?;
-    let asciidoc = take_table(&mut table, "asciidoc").with_context(invalid_config)?;
-    let languages = take_table(&mut table, "language").with_context(invalid_config)?;
-    let hidden_chapters = take_hidden_chapters(&mut table).with_context(invalid_config)?;
+    let renderer = HtmlRenderer {
+        asciidoc: take_table(&mut table, "asciidoc").with_context(invalid_config)?,
+        languages: take_table(&mut table, "language").with_context(invalid_config)?,
+        hidden_chapters: take_html_setting(&mut table, "hidden-chapters")
+            .with_context(invalid_config)?,
+        content_collections: take_html_setting(&mut table, "content-collections")
+            .with_context(invalid_config)?,
+    };
     let config = table.try_into().with_context(invalid_config)?;
-    Ok((config, asciidoc, languages, hidden_chapters))
+    Ok((config, renderer))
 }
 
-/// Takes `hidden-chapters` out of `[output.html]`.
-fn take_hidden_chapters(table: &mut toml::Table) -> Result<Vec<String>> {
+/// Takes a setting out of `[output.html]`.
+fn take_html_setting<T: DeserializeOwned + Default>(
+    table: &mut toml::Table,
+    name: &str,
+) -> Result<T> {
     let html = (table.get_mut("output"))
         .and_then(|output| output.as_table_mut())
         .and_then(|output| output.get_mut("html"))
         .and_then(|html| html.as_table_mut());
-    match html.and_then(|html| html.remove("hidden-chapters")) {
+    match html.and_then(|html| html.remove(name)) {
         Some(value) => value
             .try_into()
-            .context("Invalid `output.html.hidden-chapters`"),
-        None => Ok(Vec::new()),
+            .with_context(|| format!("Invalid `output.html.{name}`")),
+        None => Ok(T::default()),
     }
 }
 

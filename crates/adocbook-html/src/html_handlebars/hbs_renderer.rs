@@ -1,7 +1,7 @@
 use super::helpers;
 use super::static_files::StaticFiles;
 use crate::html::{AsciidocConfig, ChapterTree};
-use crate::html::{build_trees, render_markdown, serialize};
+use crate::html::{build_trees, render_content_collections, render_markdown, serialize};
 use crate::locale::Locale;
 use crate::theme::Theme;
 use crate::utils::ToUrlPath;
@@ -31,6 +31,7 @@ pub struct HtmlHandlebars {
     asciidoc: AsciidocConfig,
     languages: Vec<(String, String)>,
     hidden_chapters: Vec<String>,
+    content_collections: bool,
 }
 
 impl HtmlHandlebars {
@@ -63,6 +64,16 @@ impl HtmlHandlebars {
     /// chapter skip them.
     pub fn with_hidden_chapters(mut self, chapters: Vec<String>) -> Self {
         self.hidden_chapters = chapters;
+        self
+    }
+
+    /// Sets whether to write `content-collections.json`, a list of all chapters
+    /// with their metadata, for example to show the latest blog posts.
+    ///
+    /// The metadata of AsciiDoc chapters is in their header. Markdown chapters
+    /// can start with front matter, which isn't rendered.
+    pub fn with_content_collections(mut self, enable: bool) -> Self {
+        self.content_collections = enable;
         self
     }
 
@@ -435,12 +446,11 @@ impl Renderer for HtmlHandlebars {
         );
 
         let chapter_trees = build_trees(
-            book,
+            ctx,
             &html_config,
-            ctx.config.rust.edition,
             &self.asciidoc,
+            self.content_collections,
             locale,
-            &ctx.root,
             &src_dir,
         );
 
@@ -525,6 +535,10 @@ impl Renderer for HtmlHandlebars {
             self.render_404(ctx, &html_config, &src_dir, &mut handlebars, &mut data)?;
         }
 
+        let content_collections = (self.content_collections)
+            .then(|| render_content_collections(&chapter_trees))
+            .transpose()?;
+
         // Render the print version.
         if html_config.print.enable {
             let chapter_trees = chapter_trees
@@ -549,6 +563,16 @@ impl Renderer for HtmlHandlebars {
             Some(&build_dir),
             &["md", "adoc", "asciidoc"],
         )?;
+
+        // After the other files, because the source directory can contain a file
+        // of mdbook-content-collections with the same name.
+        if let Some(content_collections) = content_collections {
+            fs::write(
+                destination.join("content-collections.json"),
+                content_collections,
+            )?;
+            debug!("Creating content-collections.json ✓");
+        }
 
         info!("HTML book written to `{}`", destination.display());
 

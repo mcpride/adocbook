@@ -66,11 +66,14 @@ pub fn check(languages: &Languages, config: &Config, book_dir: &Path) -> Result<
 ///
 /// The translations are rendered to directories in the directory of the
 /// original, like `book/de`.
+#[derive(Default)]
 pub struct HtmlRenderer {
     pub asciidoc: AsciidocConfig,
     pub languages: Languages,
     /// `hidden-chapters` in `[output.html]`.
     pub hidden_chapters: Vec<String>,
+    /// `content-collections` in `[output.html]`.
+    pub content_collections: bool,
 }
 
 impl Renderer for HtmlRenderer {
@@ -87,6 +90,7 @@ impl Renderer for HtmlRenderer {
             .with_asciidoc(self.asciidoc.clone())
             .with_languages(links.collect())
             .with_hidden_chapters(self.hidden_chapters.clone())
+            .with_content_collections(self.content_collections)
             .render(ctx)?;
 
         for (code, language) in &self.languages {
@@ -138,6 +142,7 @@ impl HtmlRenderer {
             .with_asciidoc(asciidoc)
             .with_languages(links)
             .with_hidden_chapters(self.hidden_chapters.clone())
+            .with_content_collections(self.content_collections)
             .render(&ctx)
     }
 }

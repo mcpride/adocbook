@@ -1,5 +1,6 @@
 //! Tests that run the `adocbook` command.
 
+use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -555,4 +556,197 @@ fn invalid_hidden_chapter_pattern() {
         &String::from_utf8_lossy(&output.stderr),
         "`drafts/[` in `output.html.hidden-chapters` isn't a valid pattern",
     );
+}
+
+/// Returns the chapters in a `content-collections.json`.
+fn content_collections(dir: &TempDir, path: &str) -> Vec<Value> {
+    let mut index: Value = serde_json::from_str(&read(dir, path)).unwrap();
+    serde_json::from_value(index["entries"].take()).unwrap()
+}
+
+const BLOG: &[(&str, &str)] = &[
+    (
+        "src/SUMMARY.md",
+        "[Home](README.adoc)\n\n- [Blog](blog/index.adoc)\n  - [Old](blog/old.md)\n  \
+         - [New](blog/new.adoc)\n",
+    ),
+    ("src/README.adoc", "Without a heading\n"),
+    ("src/blog/index.adoc", "= Blog\n\n* An item\n"),
+    (
+        "src/blog/old.md",
+        "---\ntitle: The old post\ndate: 2025-01-31\nauthor: Jane Doe\ndescription: Old\n\
+         collection: blog\ntags: [a, \"b, c\"]\n---\n# Old\n\nOld text\n",
+    ),
+    (
+        "src/blog/new.adoc",
+        "= The *new* post & more\nJane Doe <jane@example.com>; John Doe\n2026-12-12\n\
+         :description: New & shiny\n:page-collection: blog\n:page-tags: a, b c\n:page-draft:\n\
+         :toc:\n\nA https://example.com[link], *bold & `code`*.footnote:[Note]\n\n* An item\n\n\
+         NOTE: A note\n\nimage::x.png[]\n\n== Section\n\nTwo, from {revdate}\n\nThree\n\n\
+         Four\n",
+    ),
+];
+
+#[test]
+fn content_collections_have_the_metadata() {
+    let mut files = BLOG.to_vec();
+    files.push((
+        "book.toml",
+        "[output.html]\ncontent-collections = true\nhidden-chapters = [\"blog/old.md\"]\n",
+    ));
+    // Written by the preprocessor mdbook-content-collections
+    files.push(("src/content-collections.json", "{}"));
+    let dir = book(&files);
+    let log = build(&dir);
+    assert!(!log.contains("WARN"), "{log}");
+    let expected = [
+        json!({
+            "path": "blog/new.adoc",
+            "url": "blog/new.html",
+            "title": "The new post & more",
+            "date": "2026-12-12T00:00:00Z",
+            "author": "Jane Doe, John Doe",
+            "description": "New & shiny",
+            "collection": "blog",
+            "tags": ["a", "b c"],
+            "draft": true,
+            "preview_html": "<p>A link, <strong>bold &amp; <code>code</code></strong>.</p>\n\
+                             <p>Two, from 2026-12-12</p>\n<p>Three</p>",
+        }),
+        json!({
+            "path": "blog/old.md",
+            "url": "blog/old.html",
+            "title": "The old post",
+            "date": "2025-01-31T00:00:00Z",
+            "author": "Jane Doe",
+            "description": "Old",
+            "collection": "blog",
+            "tags": ["a", "b, c"],
+            "draft": false,
+            "preview_html": "<p>Old text</p>",
+        }),
+        // Without a date, in the order of SUMMARY.md
+        json!({
+            "path": "index.md",
+            "url": "index.html",
+            "title": "Home",
+            "date": null,
+            "author": null,
+            "description": null,
+            "collection": null,
+            "tags": [],
+            "draft": false,
+            "preview_html": "<p>Without a heading</p>",
+        }),
+        json!({
+            "path": "blog/index.adoc",
+            "url": "blog/index.html",
+            "title": "Blog",
+            "date": null,
+            "author": null,
+            "description": null,
+            "collection": null,
+            "tags": [],
+            "draft": false,
+            "preview_html": "",
+        }),
+    ];
+    let actual = content_collections(&dir, "book/content-collections.json");
+    assert_eq!(actual, expected);
+    // The front matter isn't rendered.
+    let old = read(&dir, "book/blog/old.html");
+    assert_contains(&old, r#"<h1 id="old">"#);
+    assert!(!old.contains("2025-01-31"));
+    // Nothing is written to the source directory, because `serve` watches it.
+    assert_eq!(read(&dir, "src/content-collections.json"), "{}");
+}
+
+#[test]
+fn content_collections_in_several_languages() {
+    let mut files = BLOG.to_vec();
+    files.extend([
+        (
+            "book.toml",
+            "[output.html]\ncontent-collections = true\n\n[language.de]\n\
+             asciidoc.attributes = { author = \"Erika@\" }\n",
+        ),
+        (
+            "src/SUMMARY.de.md",
+            "[Start](README.adoc)\n\n- [Blog](blog/index.adoc)\n",
+        ),
+        (
+            "src/blog/new.de.adoc",
+            "= Neuer Artikel\n:revdate: 2026-12-13\n:page-collection: blog\n:page-tags: ä\n\
+             :page-draft: false\n\nText\n",
+        ),
+        (
+            "src/blog/old.de.md",
+            "---\ntitle: Alter Artikel\ncollection: blog\n---\nAlter Text\n",
+        ),
+    ]);
+    let dir = book(&files);
+    build(&dir);
+    let titles = |path| -> Vec<_> {
+        (content_collections(&dir, path).iter())
+            .map(|entry| entry["title"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        titles("book/content-collections.json"),
+        ["The new post & more", "The old post", "Home", "Blog"]
+    );
+    let path = "book/de/content-collections.json";
+    assert_eq!(
+        titles(path),
+        ["Neuer Artikel", "Start", "Blog", "Alter Artikel"]
+    );
+    // The paths are those of the original, like the names of the pages.
+    let expected = json!({
+        "path": "blog/new.adoc",
+        "url": "blog/new.html",
+        "title": "Neuer Artikel",
+        "date": "2026-12-13T00:00:00Z",
+        "author": "Erika",
+        "description": null,
+        "collection": "blog",
+        "tags": ["ä"],
+        "draft": false,
+        "preview_html": "<p>Text</p>",
+    });
+    assert_eq!(content_collections(&dir, path)[0], expected);
+    assert!(dir.path().join("book/de/blog/new.html").exists());
+}
+
+#[test]
+fn content_collections_report_invalid_metadata() {
+    let dir = book(&[
+        ("book.toml", "[output.html]\ncontent-collections = true\n"),
+        (
+            "src/SUMMARY.md",
+            "- [A](sub/a.adoc)\n- [B](b.adoc)\n- [C](c.md)\n",
+        ),
+        (
+            "src/sub/a.adoc",
+            "= A\n:revdate: May 1\n:page-collection: blog\n",
+        ),
+        // Not in a collection
+        ("src/b.adoc", "= B\n:revdate: May 2\n"),
+        ("src/c.md", "---\ntags: 1\n---\n"),
+    ]);
+    let log = build(&dir);
+    assert_contains(&log, "sub/a.adoc: the date `May 1` is ignored");
+    assert!(!log.contains("May 2"), "{log}");
+    assert_contains(
+        &log,
+        "c.md: the front matter isn't valid: tags: invalid type",
+    );
+}
+
+#[test]
+fn content_collections_are_optional() {
+    let dir = book(BLOG);
+    build(&dir);
+    assert!(!dir.path().join("book/content-collections.json").exists());
+    // Without them, Markdown is the same as in mdBook.
+    assert_contains(&read(&dir, "book/blog/old.html"), "date: 2025-01-31");
 }
