@@ -15,7 +15,7 @@
 use super::asciidoc::text_of;
 use super::{ChapterTree, Element, Node, serialize};
 use crate::utils::ToUrlPath;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use ego_tree::{NodeMut, NodeRef, Tree};
 use serde::{Deserialize, Serialize};
@@ -116,7 +116,7 @@ fn parse_date(text: &str) -> Option<DateTime<Utc>> {
     Some(date.and_time(NaiveTime::MIN).and_utc())
 }
 
-fn heading(tree: &Tree<Node>) -> Option<String> {
+pub(super) fn heading(tree: &Tree<Node>) -> Option<String> {
     tree.root()
         .descendants()
         .find(|node| is_element(*node, |name| name == "h1"))
@@ -188,22 +188,27 @@ fn is_element(node: NodeRef<'_, Node>, filter: impl Fn(&str) -> bool) -> bool {
 }
 
 /// Returns the front matter of a Markdown chapter, and the text after it.
+///
+/// It's left in the text if it isn't valid.
 pub(super) fn take_front_matter<'a>(text: &'a str, source_path: &Path) -> (Metadata, &'a str) {
+    parse_front_matter(text).unwrap_or_else(|e| {
+        warn!("{}: {e:#}", source_path.to_url_path());
+        (Metadata::default(), text)
+    })
+}
+
+/// Like [`take_front_matter`], but returns an error if it isn't valid.
+pub(super) fn parse_front_matter(text: &str) -> Result<(Metadata, &str)> {
     let Some((yaml, rest)) = split_front_matter(text) else {
-        return (Metadata::default(), text);
+        return Ok((Metadata::default(), text));
     };
     match yaml_serde::from_str(yaml) {
-        Ok(metadata) => (metadata, rest),
-        Err(e) => {
-            // Otherwise, it's only text between two thematic breaks.
-            if matches!(yaml_serde::from_str(yaml), Err(_) | Ok(Value::Mapping(_))) {
-                warn!(
-                    "{}: the front matter isn't valid: {e}",
-                    source_path.to_url_path()
-                );
-            }
-            (Metadata::default(), text)
-        }
+        Ok(metadata) => Ok((metadata, rest)),
+        Err(e) => match yaml_serde::from_str(yaml) {
+            Err(_) | Ok(Value::Mapping(_)) => Err(e).context("the front matter isn't valid"),
+            // It's only text between two thematic breaks.
+            Ok(_) => Ok((Metadata::default(), text)),
+        },
     }
 }
 

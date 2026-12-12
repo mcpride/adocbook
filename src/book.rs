@@ -1,5 +1,6 @@
 //! Loading of books with support for AsciiDoc and several languages.
 
+use crate::auto_chapters;
 use crate::language::{self, HtmlRenderer};
 use anyhow::{Context, Result};
 use mdbook_core::config::Config;
@@ -13,9 +14,11 @@ use tracing::debug;
 
 /// Loads a book from its root directory.
 ///
-/// This is like [`MDBook::load`], but uses the HTML renderer of adocBook.
-pub fn load(book_dir: &Path) -> Result<MDBook> {
-    let (mut config, renderer) = load_config(&book_dir.join("book.toml"))?;
+/// This is like [`MDBook::load`], but uses the HTML renderer of adocBook, and
+/// adds the chapters in `auto-chapters`. `show_drafts` is whether these can be
+/// drafts.
+pub fn load(book_dir: &Path, show_drafts: bool) -> Result<MDBook> {
+    let (mut config, mut renderer, auto_chapters) = load_config(&book_dir.join("book.toml"))?;
     config.update_from_env()?;
     language::check(&renderer.languages, &config, book_dir)?;
 
@@ -29,6 +32,11 @@ pub fn load(book_dir: &Path) -> Result<MDBook> {
 
     let mut book = MDBook::load_with_config(book_dir, config)?;
     if has_html {
+        renderer.show_drafts = show_drafts;
+        renderer.auto_chapters = auto_chapters::find(&book, &auto_chapters, &renderer)?;
+        for chapter in &renderer.auto_chapters {
+            book.book.push_item(chapter.clone());
+        }
         // Replaces mdBook's renderer, because it has the same name.
         book.with_renderer(renderer);
     }
@@ -37,25 +45,31 @@ pub fn load(book_dir: &Path) -> Result<MDBook> {
 
 /// Loads `book.toml`.
 ///
-/// The tables and settings of adocBook, which are for the renderer, have to be
-/// removed, because mdBook doesn't accept unknown ones.
-fn load_config(path: &Path) -> Result<(Config, HtmlRenderer)> {
+/// The tables and settings of adocBook have to be removed, because mdBook
+/// doesn't accept unknown ones. They are for the renderer, except for the
+/// patterns in `auto-chapters`.
+fn load_config(path: &Path) -> Result<(Config, HtmlRenderer, Vec<String>)> {
     if !path.exists() {
         return Ok(Default::default());
     }
     let content = fs::read_to_string(path)?;
     let invalid_config = || format!("Invalid configuration file `{}`", path.display());
     let mut table: toml::Table = toml::from_str(&content).with_context(invalid_config)?;
+    let auto_chapters: Vec<String> =
+        take_html_setting(&mut table, "auto-chapters").with_context(invalid_config)?;
+    let content_collections =
+        take_html_setting(&mut table, "content-collections").with_context(invalid_config)?;
     let renderer = HtmlRenderer {
         asciidoc: take_table(&mut table, "asciidoc").with_context(invalid_config)?,
         languages: take_table(&mut table, "language").with_context(invalid_config)?,
         hidden_chapters: take_html_setting(&mut table, "hidden-chapters")
             .with_context(invalid_config)?,
-        content_collections: take_html_setting(&mut table, "content-collections")
-            .with_context(invalid_config)?,
+        front_matter: content_collections || !auto_chapters.is_empty(),
+        content_collections,
+        ..Default::default()
     };
     let config = table.try_into().with_context(invalid_config)?;
-    Ok((config, renderer))
+    Ok((config, renderer, auto_chapters))
 }
 
 /// Takes a setting out of `[output.html]`.

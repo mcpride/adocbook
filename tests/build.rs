@@ -138,7 +138,12 @@ fn search_and_print() {
     let print = read(&dir, "book/print.html");
     assert_contains(&print, r#"<h2 id="findme">"#);
     assert_contains(&print, r##"href="#two""##);
-    let index = fs::read_dir(dir.path().join("book"))
+    assert_contains(&search_index(&dir, "book"), "one.html#findme");
+}
+
+#[cfg(feature = "search")]
+fn search_index(dir: &TempDir, path: &str) -> String {
+    let index = fs::read_dir(dir.path().join(path))
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .find(|path| {
@@ -146,7 +151,7 @@ fn search_and_print() {
             name.starts_with("searchindex")
         })
         .unwrap();
-    assert_contains(&fs::read_to_string(index).unwrap(), "one.html#findme");
+    fs::read_to_string(index).unwrap()
 }
 
 #[test]
@@ -749,4 +754,187 @@ fn content_collections_are_optional() {
     assert!(!dir.path().join("book/content-collections.json").exists());
     // Without them, Markdown is the same as in mdBook.
     assert_contains(&read(&dir, "book/blog/old.html"), "date: 2025-01-31");
+}
+
+#[test]
+fn auto_chapters() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nauto-chapters = [\"./blog/20*\", \"notes/**\"]\n\
+             content-collections = true\n\n[language.de]\n",
+        ),
+        (
+            "src/SUMMARY.md",
+            "- [One](one.adoc)\n- [Listed](./blog/2024-listed.adoc)\n- [Two](two.adoc)\n",
+        ),
+        ("src/one.adoc", "= One\n\nxref:blog/2025-post.adoc[Post]\n"),
+        ("src/two.adoc", "= Two\n"),
+        ("src/blog/2024-listed.adoc", "= Other name\n"),
+        (
+            "src/blog/2025-post.adoc",
+            "\u{feff}= It's a *post* & more\n:page-collection: blog\n\nThe post\n\n\
+             include::_part.adoc[]\n",
+        ),
+        ("src/blog/2025-post.de.adoc", "= Der Artikel\n\nDeutsch\n"),
+        (
+            "src/blog/2026-post.md",
+            "---\ntitle: Markdown post\n---\n# Heading\n\n{{#include part.txt}}\n",
+        ),
+        ("src/blog/part.txt", "Included in Markdown"),
+        ("src/blog/_part.adoc", "Included in AsciiDoc\n"),
+        ("src/blog/other.adoc", "= Other\n"),
+        ("src/notes/README.adoc", "Without a heading\n"),
+        ("src/notes/README.de.adoc", "Ohne Überschrift\n"),
+        ("src/notes/deep/note.adoc", "= Note\n"),
+        ("src/notes/_parts/part.adoc", "= Part\n"),
+        ("src/notes/image.png", ""),
+    ]);
+    let log = build(&dir);
+    assert!(!log.contains("WARN"), "{log}");
+
+    let post = read(&dir, "book/blog/2025-post.html");
+    assert_contains(&post, "<title>It’s a post &amp; more</title>");
+    assert_contains(&post, "Included in AsciiDoc");
+    assert!(!post.contains(r#"rel="prev""#) && !post.contains(r#"rel="next"#));
+    let post = read(&dir, "book/blog/2026-post.html");
+    assert_contains(&post, "<title>Markdown post</title>");
+    assert_contains(&post, "Included in Markdown");
+    assert!(!post.contains("title: Markdown"));
+    assert_contains(&read(&dir, "book/notes/index.html"), "Without a heading");
+    assert!(dir.path().join("book/notes/deep/note.html").exists());
+    for path in [
+        "blog/other.html",
+        "blog/_part.html",
+        "notes/_parts/part.html",
+    ] {
+        assert!(!dir.path().join("book").join(path).exists(), "{path}");
+    }
+
+    // Only the chapters in `SUMMARY.md` are in the navigation.
+    for toc in ["book/toc.html", "book/de/toc.html"] {
+        let toc = read(&dir, toc);
+        assert_contains(&toc, r#"href="blog/2024-listed.html""#);
+        assert_contains(&toc, "Listed");
+        for path in ["2025-post", "2026-post", "notes/"] {
+            assert!(!toc.contains(path), "{path} in {toc}");
+        }
+    }
+    let print = read(&dir, "book/print.html");
+    assert!(!print.contains("The post"), "{print}");
+
+    // The translations have their own names.
+    let post = read(&dir, "book/de/blog/2025-post.html");
+    assert_contains(&post, "<title>Der Artikel</title>");
+    assert_contains(&post, "Deutsch");
+    assert!(!dir.path().join("book/blog/2025-post.de.html").exists());
+    assert_contains(&read(&dir, "book/de/notes/index.html"), "Ohne Überschrift");
+    assert_contains(&read(&dir, "book/de/blog/2026-post.html"), "Markdown post");
+
+    let paths: Vec<_> = content_collections(&dir, "book/de/content-collections.json")
+        .iter()
+        .map(|entry| entry["path"].as_str().unwrap().to_owned())
+        .collect();
+    let expected = [
+        "one.adoc",
+        "blog/2024-listed.adoc",
+        "two.adoc",
+        "blog/2025-post.adoc",
+        "blog/2026-post.md",
+        "notes/index.md",
+        "notes/deep/note.adoc",
+    ];
+    assert_eq!(paths, expected);
+}
+
+#[test]
+#[cfg(feature = "search")]
+fn auto_chapters_have_search_settings() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nauto-chapters = [\"blog/*\"]\n\n[output.html.search.chapter]\n\
+             \"blog/a.adoc\" = { enable = false }\n\n[language.de]\n",
+        ),
+        ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+        ("src/one.adoc", "= One\n"),
+        ("src/blog/a.adoc", "= A\n"),
+        ("src/blog/a.de.adoc", "= A\n"),
+        ("src/blog/b.adoc", "= B\n"),
+    ]);
+    build(&dir);
+    for path in ["book", "book/de"] {
+        let index = search_index(&dir, path);
+        assert!(!index.contains("blog/a.html"), "{index}");
+        assert_contains(&index, "blog/b.html#b");
+    }
+}
+
+#[test]
+fn auto_chapters_leave_out_drafts() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nauto-chapters = [\"blog/*\"]\n\n[language.de]\n",
+        ),
+        ("src/SUMMARY.md", "- [One](one.adoc)\n- [A](blog/a.adoc)\n"),
+        ("src/one.adoc", "= One\n"),
+        // In `SUMMARY.md`
+        ("src/blog/a.adoc", "= A\n:page-draft:\n"),
+        ("src/blog/b.adoc", "= B\n:page-draft:\n"),
+        ("src/blog/b.de.adoc", "= B\n"),
+        ("src/blog/c.md", "---\ndraft: true\n---\n# C\n"),
+        ("src/blog/d.adoc", "= D\n"),
+        ("src/blog/d.de.adoc", "= Entwurf\n:page-draft:\n"),
+    ]);
+    let log = build(&dir);
+    assert_contains(&log, "Drafts that are left out: blog/b.adoc, blog/c.md");
+    assert_contains(
+        &log,
+        "Chapters that aren't translated to `de`: one.adoc, blog/a.adoc, blog/d.adoc",
+    );
+    for language in ["", "de/"] {
+        for (name, exists) in [("a", true), ("b", false), ("c", false), ("d", true)] {
+            let path = format!("book/{language}blog/{name}.html");
+            assert_eq!(dir.path().join(&path).exists(), exists, "{path}");
+        }
+    }
+    // A translation that is a draft isn't used yet.
+    assert_contains(&read(&dir, "book/de/blog/d.html"), "<title>D</title>");
+}
+
+#[test]
+fn auto_chapters_report_problems() {
+    let files = [
+        (
+            "book.toml",
+            "[output.html]\nauto-chapters = [\"blog/*\", \"blgo/*\"]\n\n[language.de]\n",
+        ),
+        ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+        ("src/one.adoc", "= One\n"),
+        ("src/blog/a.de.adoc", "= A\n"),
+        ("src/blog/b.adoc", "= B\n\ninclude::missing.adoc[]\n"),
+    ];
+    let dir = book(&files);
+    let log = build(&dir);
+    assert_contains(
+        &log,
+        "`blgo/*` in `output.html.auto-chapters` doesn't match any file",
+    );
+    assert_contains(
+        &log,
+        "blog/a.de.adoc is left out, because it's a translation, and the original `a.adoc` \
+         doesn't exist",
+    );
+    // Once for each language, like for other chapters
+    assert_eq!(log.matches("src/blog/b.adoc:3").count(), 2, "{log}");
+
+    // It could be a draft.
+    let mut files = files.to_vec();
+    files.push(("src/blog/c.md", "---\ntitle: A: B\ndraft: true\n---\n"));
+    let output = adocbook(book(&files).path(), &["build"]);
+    assert!(!output.status.success());
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert_contains(&log, "Unable to add `blog/c.md`");
+    assert_contains(&log, "the front matter isn't valid");
 }

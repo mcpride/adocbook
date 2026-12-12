@@ -102,13 +102,13 @@ serde.workspace = true
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+walkdir.workspace = true
 
 # Watch feature
 ignore = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
 notify-debouncer-mini = { workspace = true, optional = true }
 pathdiff = { workspace = true, optional = true }
-walkdir = { workspace = true, optional = true }
 
 # Serve feature
 axum = { workspace = true, features = ["ws"], optional = true }
@@ -122,7 +122,7 @@ tempfile.workspace = true
 
 [features]
 default = ["watch", "serve", "search"]
-watch = ["dep:notify", "dep:notify-debouncer-mini", "dep:ignore", "dep:pathdiff", "dep:walkdir"]
+watch = ["dep:notify", "dep:notify-debouncer-mini", "dep:ignore", "dep:pathdiff"]
 serve = ["dep:futures-util", "dep:tokio", "dep:axum", "dep:tower-http"]
 search = ["adocbook-html/search"]
 

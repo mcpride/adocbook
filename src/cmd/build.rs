@@ -15,7 +15,7 @@ pub fn make_subcommand() -> Command {
 // Build command implementation
 pub fn execute(args: &ArgMatches) -> Result<()> {
     let book_dir = get_book_dir(args);
-    let mut book = book::load(&book_dir)?;
+    let mut book = book::load(&book_dir, false)?;
 
     set_dest_dir(args, &mut book);
 

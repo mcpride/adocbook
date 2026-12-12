@@ -31,6 +31,8 @@ pub struct HtmlHandlebars {
     asciidoc: AsciidocConfig,
     languages: Vec<(String, String)>,
     hidden_chapters: Vec<String>,
+    unlisted_chapters: HashSet<PathBuf>,
+    front_matter: bool,
     content_collections: bool,
 }
 
@@ -67,11 +69,26 @@ impl HtmlHandlebars {
         self
     }
 
+    /// Sets the source files of the chapters that aren't in `SUMMARY.md`.
+    ///
+    /// They are left out of the navigation, like the hidden chapters.
+    pub fn with_unlisted_chapters(mut self, source_paths: HashSet<PathBuf>) -> Self {
+        self.unlisted_chapters = source_paths;
+        self
+    }
+
+    /// Sets whether Markdown chapters can start with front matter, which isn't
+    /// rendered.
+    pub fn with_front_matter(mut self, enable: bool) -> Self {
+        self.front_matter = enable;
+        self
+    }
+
     /// Sets whether to write `content-collections.json`, a list of all chapters
     /// with their metadata, for example to show the latest blog posts.
     ///
-    /// The metadata of AsciiDoc chapters is in their header. Markdown chapters
-    /// can start with front matter, which isn't rendered.
+    /// The metadata is in the header of AsciiDoc chapters, and in the front
+    /// matter of Markdown chapters.
     pub fn with_content_collections(mut self, enable: bool) -> Self {
         self.content_collections = enable;
         self
@@ -434,7 +451,7 @@ impl Renderer for HtmlHandlebars {
         let locale = Locale::new(book_config.language.as_deref().unwrap_or_default());
         self.register_hbs_helpers(&mut handlebars, &html_config, locale);
 
-        let hidden = hidden_paths(book, &self.hidden_chapters)?;
+        let hidden = hidden_paths(book, &self.hidden_chapters, &self.unlisted_chapters)?;
         let is_hidden = |tree: &ChapterTree<'_>| {
             (tree.chapter.path.as_ref()).is_some_and(|path| hidden.contains(path))
         };
@@ -449,7 +466,7 @@ impl Renderer for HtmlHandlebars {
             ctx,
             &html_config,
             &self.asciidoc,
-            self.content_collections,
+            self.front_matter,
             locale,
             &src_dir,
         );
@@ -758,15 +775,37 @@ fn make_data(
     Ok(data)
 }
 
+/// Parses the paths or patterns in a setting in `[output.html]`.
+///
+/// The patterns match paths like in `SUMMARY.md`, with `/`: `*` stands for any
+/// characters in a directory, `**` for any directories.
+pub fn chapter_patterns(patterns: &[String], setting: &str) -> Result<GlobSet> {
+    let mut globs = GlobSetBuilder::new();
+    for pattern in patterns {
+        let glob = GlobBuilder::new(pattern.trim_start_matches("./"))
+            .literal_separator(true)
+            .build()
+            .with_context(|| {
+                format!("`{pattern}` in `output.html.{setting}` isn't a valid pattern")
+            })?;
+        globs.add(glob);
+    }
+    Ok(globs.build()?)
+}
+
 /// Returns the paths of the hidden chapters and of their sub-chapters.
 ///
-/// `hidden_chapters` are paths like in `SUMMARY.md`, or patterns like
-/// `drafts/**`: `*` stands for any characters in a directory, `**` for any
-/// directories.
-fn hidden_paths(book: &Book, hidden_chapters: &[String]) -> Result<HashSet<PathBuf>> {
+/// `hidden_chapters` are paths or patterns, see [`chapter_patterns`].
+/// `unlisted_chapters` are the source files of other hidden chapters.
+fn hidden_paths(
+    book: &Book,
+    hidden_chapters: &[String],
+    unlisted_chapters: &HashSet<PathBuf>,
+) -> Result<HashSet<PathBuf>> {
     fn visit(
         items: &[BookItem],
         parent_hidden: bool,
+        unlisted: &HashSet<PathBuf>,
         patterns: &GlobSet,
         found: &mut [bool],
         hidden: &mut HashSet<PathBuf>,
@@ -775,7 +814,8 @@ fn hidden_paths(book: &Book, hidden_chapters: &[String]) -> Result<HashSet<PathB
             let BookItem::Chapter(ch) = item else {
                 continue;
             };
-            let mut is_hidden = parent_hidden;
+            let mut is_hidden = parent_hidden
+                || (ch.source_path.as_ref()).is_some_and(|path| unlisted.contains(path));
             if let Some(path) = &ch.path {
                 // Like in `SUMMARY.md`, with `/`, but without `./`.
                 let path_in_summary = (path.components())
@@ -791,24 +831,21 @@ fn hidden_paths(book: &Book, hidden_chapters: &[String]) -> Result<HashSet<PathB
                     hidden.insert(path.clone());
                 }
             }
-            visit(&ch.sub_items, is_hidden, patterns, found, hidden);
+            visit(&ch.sub_items, is_hidden, unlisted, patterns, found, hidden);
         }
     }
 
-    let mut patterns = GlobSetBuilder::new();
-    for pattern in hidden_chapters {
-        let glob = GlobBuilder::new(pattern.trim_start_matches("./"))
-            .literal_separator(true)
-            .build()
-            .with_context(|| {
-                format!("`{pattern}` in `output.html.hidden-chapters` isn't a valid pattern")
-            })?;
-        patterns.add(glob);
-    }
-    let patterns = patterns.build()?;
+    let patterns = chapter_patterns(hidden_chapters, "hidden-chapters")?;
     let mut found = vec![false; hidden_chapters.len()];
     let mut hidden = HashSet::new();
-    visit(&book.items, false, &patterns, &mut found, &mut hidden);
+    visit(
+        &book.items,
+        false,
+        unlisted_chapters,
+        &patterns,
+        &mut found,
+        &mut hidden,
+    );
     if let Some(i) = found.iter().position(|found| !found) {
         bail!(
             "`{}` in `output.html.hidden-chapters` doesn't match any chapter in SUMMARY.md",

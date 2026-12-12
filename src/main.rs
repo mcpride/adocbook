@@ -13,6 +13,7 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 use tracing::{error, info};
 
+mod auto_chapters;
 mod book;
 mod cmd;
 mod language;

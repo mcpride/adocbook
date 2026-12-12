@@ -44,7 +44,7 @@ German. Its source is in [`example/`](example/).
 - The `env-adocbook` attribute is set, so you can use `ifdef::env-adocbook[]` for
   content that should only appear in adocBook.
 - There's no `test` command.
-- Chapters can be left out of the navigation, see
+- Chapters can be left out of the navigation and of `SUMMARY.md`, see
   [below](#chapters-outside-the-navigation).
 - Chapters can have a date, tags and other metadata, for example for a blog, see
   [below](#content-collections).
@@ -132,8 +132,9 @@ characters in a directory, `**` for any directories. So `blog/*.adoc` hides
 `blog/post.adoc`, but not `blog/2026/post.adoc`. An entry that doesn't match
 any chapter is an error.
 
-The chapters still have to be in `SUMMARY.md`. A link that isn't in the list
-doesn't get a number, which suits a page like an imprint at the end:
+The chapters still have to be in `SUMMARY.md`, unless they are
+[added automatically](#chapters-that-arent-in-summarymd). A link that isn't in the
+list doesn't get a number, which suits a page like an imprint at the end:
 
 ```markdown
 - [Introduction](intro.adoc)
@@ -155,6 +156,28 @@ search off for chapters or whole directories:
 "imprint.adoc" = { enable = false }
 "drafts" = { enable = false }
 ```
+
+### Chapters that aren't in `SUMMARY.md`
+
+If you don't want to add every blog post to `SUMMARY.md`, let adocBook find them:
+
+```toml
+[output.html]
+auto-chapters = ["blog/20*"]
+```
+
+The patterns are like those in `hidden-chapters`. Every AsciiDoc or Markdown file
+that matches is added to the book, but not to the navigation. To list the posts on
+a page, use [content collections](#content-collections).
+
+- The name of the chapter is its heading, also in the translations.
+- Chapters that are in `SUMMARY.md` stay where they are.
+- Files and directories that start with `_` are left out, so you can use them for
+  includes.
+- Drafts are left out, too. These are chapters with `:page-draft:` in the header, or
+  `draft: true` in the [front matter](#content-collections) of Markdown chapters.
+  Only `adocbook serve` shows them, so run `adocbook build` before you publish the
+  book.
 
 ## Content collections
 
@@ -245,9 +268,10 @@ This page lists the posts in the collection `blog`:
 ++++
 ```
 
-- The list has all chapters in `SUMMARY.md`, including
+- The list has all chapters of the book, including
   [hidden ones](#chapters-outside-the-navigation) and drafts. `page-draft` only
-  sets `draft` in the list. The page is still published.
+  sets `draft` in the list. The page is still published, unless it was
+  [added automatically](#chapters-that-arent-in-summarymd).
 - Each [language](#books-in-several-languages) has its own list, like
   `de/content-collections.json`, with the metadata of the translated chapters.
   `path_to_root` leads to the one in the language of the page.

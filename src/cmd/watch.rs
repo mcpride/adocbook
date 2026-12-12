@@ -36,7 +36,7 @@ impl WatcherKind {
 // Watch command implementation
 pub fn execute(args: &ArgMatches) -> Result<()> {
     let book_dir = get_book_dir(args);
-    let mut book = book::load(&book_dir)?;
+    let mut book = book::load(&book_dir, false)?;
 
     let update_config = |book: &mut MDBook| {
         set_dest_dir(args, book);
@@ -54,7 +54,7 @@ pub fn execute(args: &ArgMatches) -> Result<()> {
     }
 
     let watcher = WatcherKind::from_str(args.get_one::<String>("watcher").unwrap());
-    rebuild_on_change(watcher, &book_dir, &update_config, &|| {});
+    rebuild_on_change(watcher, &book_dir, false, &update_config, &|| {});
 
     Ok(())
 }
@@ -62,12 +62,17 @@ pub fn execute(args: &ArgMatches) -> Result<()> {
 pub fn rebuild_on_change(
     kind: WatcherKind,
     book_dir: &Path,
+    show_drafts: bool,
     update_config: &dyn Fn(&mut MDBook),
     post_build: &dyn Fn(),
 ) {
     match kind {
-        WatcherKind::Poll => self::poller::rebuild_on_change(book_dir, update_config, post_build),
-        WatcherKind::Native => self::native::rebuild_on_change(book_dir, update_config, post_build),
+        WatcherKind::Poll => {
+            self::poller::rebuild_on_change(book_dir, show_drafts, update_config, post_build)
+        }
+        WatcherKind::Native => {
+            self::native::rebuild_on_change(book_dir, show_drafts, update_config, post_build)
+        }
     }
 }
 
