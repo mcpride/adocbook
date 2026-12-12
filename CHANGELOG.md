@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/mcpride/adocbook/compare/v0.2.1...v0.3.0) (2026-12-12)
+
+### Features
+
+* chapters outside the navigation ([bbad0a7](https://github.com/mcpride/adocbook/commit/bbad0a709c3f624de36e45ec84badcf85b447d21))
+* patterns in hidden-chapters ([b7db281](https://github.com/mcpride/adocbook/commit/b7db281eeb339400ad967d195db815f9d8decfdd))
+
 ## [0.2.1](https://github.com/mcpride/adocbook/compare/v0.2.0...v0.2.1) (2026-12-11)
 
 ### Bug Fixes

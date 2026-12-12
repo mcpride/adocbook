@@ -15,7 +15,7 @@ rust_2018_idioms = "warn"
 unreachable_pub = "warn"
 
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 license = "MPL-2.0"
 homepage = "https://mcpride.github.io/adocbook/"
@@ -25,7 +25,7 @@ rust-version = "1.88.0"
 
 # The versions follow mdBook 0.5.4, the version that this is based on.
 [workspace.dependencies]
-adocbook-html = { path = "crates/adocbook-html", version = "0.2.1" }
+adocbook-html = { path = "crates/adocbook-html", version = "0.3.0" }
 anyhow = "1.0.103"
 asciidoc-html5 = "0.2.3"
 asciidoc-parser = "0.31.2"
