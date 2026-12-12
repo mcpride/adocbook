@@ -2,7 +2,8 @@
 //!
 //! [`asciidoc_html5`] can do this, too. But it looks for the includes in an
 //! included file in the wrong directory if the base directory isn't the
-//! chapter's directory. Remove this module once that is fixed.
+//! chapter's directory. Remove this module once a release fixes that:
+//! <https://github.com/asciidoc-rs/asciidoc-html5/issues/359>
 
 use asciidoc_parser::Parser;
 use asciidoc_parser::attributes::Attrlist;
