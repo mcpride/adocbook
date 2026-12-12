@@ -44,6 +44,8 @@ German. Its source is in [`example/`](example/).
 - The `env-adocbook` attribute is set, so you can use `ifdef::env-adocbook[]` for
   content that should only appear in adocBook.
 - There's no `test` command.
+- Chapters can be left out of the navigation, see
+  [below](#chapters-outside-the-navigation).
 - If your book has its own `theme/index.hbs`, add this line to its `<head>`:
 
   ```html
@@ -112,6 +114,35 @@ src/
 
 You can translate the files by hand or with a tool. The sample book uses
 [Susi](https://github.com/mcpride/susi-the-cat).
+
+## Chapters outside the navigation
+
+Pages like an imprint can be left out of the navigation:
+
+```toml
+[output.html]
+hidden-chapters = ["imprint.adoc"]
+```
+
+They still have to be in `SUMMARY.md`, best at the end as a link that isn't in
+the list, so that they don't get a number:
+
+```markdown
+- [Introduction](intro.adoc)
+- [Installation](install.adoc)
+
+[Imprint](imprint.adoc)
+```
+
+These chapters and their sub-chapters are rendered as usual, but they aren't in
+the sidebar or on the print page, and the arrows to the previous and next
+chapter skip them. Link to them yourself, for example from a footer. They're
+still found by the search, unless you turn that off:
+
+```toml
+[output.html.search.chapter."imprint.adoc"]
+enable = false
+```
 
 ## How it's built
 

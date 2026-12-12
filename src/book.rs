@@ -9,14 +9,15 @@ use mdbook_driver::MDBook;
 use mdbook_summary::{SummaryItem, parse_summary};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tracing::debug;
 
 /// Loads a book from its root directory.
 ///
 /// This is like [`MDBook::load`], but uses the HTML renderer of adocBook.
 pub fn load(book_dir: &Path) -> Result<MDBook> {
-    let (mut config, asciidoc, languages) = load_config(&book_dir.join("book.toml"))?;
+    let (mut config, asciidoc, languages, hidden_chapters) =
+        load_config(&book_dir.join("book.toml"))?;
     config.update_from_env()?;
     language::check(&languages, &config, book_dir)?;
 
@@ -34,6 +35,7 @@ pub fn load(book_dir: &Path) -> Result<MDBook> {
         book.with_renderer(HtmlRenderer {
             asciidoc,
             languages,
+            hidden_chapters,
         });
     }
     Ok(book)
@@ -41,9 +43,9 @@ pub fn load(book_dir: &Path) -> Result<MDBook> {
 
 /// Loads `book.toml`.
 ///
-/// The tables of adocBook have to be removed, because mdBook doesn't accept
-/// unknown tables.
-fn load_config(path: &Path) -> Result<(Config, AsciidocConfig, Languages)> {
+/// The tables and settings of adocBook have to be removed, because mdBook
+/// doesn't accept unknown ones.
+fn load_config(path: &Path) -> Result<(Config, AsciidocConfig, Languages, Vec<PathBuf>)> {
     if !path.exists() {
         return Ok(Default::default());
     }
@@ -52,8 +54,23 @@ fn load_config(path: &Path) -> Result<(Config, AsciidocConfig, Languages)> {
     let mut table: toml::Table = toml::from_str(&content).with_context(invalid_config)?;
     let asciidoc = take_table(&mut table, "asciidoc").with_context(invalid_config)?;
     let languages = take_table(&mut table, "language").with_context(invalid_config)?;
+    let hidden_chapters = take_hidden_chapters(&mut table).with_context(invalid_config)?;
     let config = table.try_into().with_context(invalid_config)?;
-    Ok((config, asciidoc, languages))
+    Ok((config, asciidoc, languages, hidden_chapters))
+}
+
+/// Takes `hidden-chapters` out of `[output.html]`.
+fn take_hidden_chapters(table: &mut toml::Table) -> Result<Vec<PathBuf>> {
+    let html = (table.get_mut("output"))
+        .and_then(|output| output.as_table_mut())
+        .and_then(|output| output.get_mut("html"))
+        .and_then(|html| html.as_table_mut());
+    match html.and_then(|html| html.remove("hidden-chapters")) {
+        Some(value) => value
+            .try_into()
+            .context("Invalid `output.html.hidden-chapters`"),
+        None => Ok(Vec::new()),
+    }
 }
 
 fn take_table<T: DeserializeOwned + Default>(table: &mut toml::Table, name: &str) -> Result<T> {

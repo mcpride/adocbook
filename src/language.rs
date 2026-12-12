@@ -69,6 +69,8 @@ pub fn check(languages: &Languages, config: &Config, book_dir: &Path) -> Result<
 pub struct HtmlRenderer {
     pub asciidoc: AsciidocConfig,
     pub languages: Languages,
+    /// `hidden-chapters` in `[output.html]`.
+    pub hidden_chapters: Vec<PathBuf>,
 }
 
 impl Renderer for HtmlRenderer {
@@ -84,6 +86,7 @@ impl Renderer for HtmlRenderer {
         HtmlHandlebars::new()
             .with_asciidoc(self.asciidoc.clone())
             .with_languages(links.collect())
+            .with_hidden_chapters(self.hidden_chapters.clone())
             .render(ctx)?;
 
         for (code, language) in &self.languages {
@@ -134,6 +137,7 @@ impl HtmlRenderer {
         HtmlHandlebars::new()
             .with_asciidoc(asciidoc)
             .with_languages(links)
+            .with_hidden_chapters(self.hidden_chapters.clone())
             .render(&ctx)
     }
 }
