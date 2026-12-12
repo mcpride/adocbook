@@ -6,14 +6,15 @@ use crate::locale::Locale;
 use crate::theme::Theme;
 use crate::utils::ToUrlPath;
 use anyhow::{Context, Result, bail};
+use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use handlebars::Handlebars;
 use mdbook_core::book::{Book, BookItem, Chapter};
 use mdbook_core::config::{BookConfig, Config, HtmlConfig};
 use mdbook_core::utils::fs;
 use mdbook_renderer::{RenderContext, Renderer};
 use serde_json::json;
-use std::collections::{BTreeMap, HashMap};
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Component, Path, PathBuf};
 use tracing::error;
 use tracing::{debug, info, trace, warn};
 
@@ -29,6 +30,7 @@ pub(crate) const NOT_FOUND_CONTENT: &str = "# Document not found (404)\n\nThis U
 pub struct HtmlHandlebars {
     asciidoc: AsciidocConfig,
     languages: Vec<(String, String)>,
+    hidden_chapters: Vec<String>,
 }
 
 impl HtmlHandlebars {
@@ -53,6 +55,17 @@ impl HtmlHandlebars {
         self
     }
 
+    /// Sets the chapters that are left out of the navigation, like an imprint.
+    ///
+    /// They are paths like in `SUMMARY.md`, or patterns like `drafts/**`.
+    /// These chapters and their sub-chapters are rendered, but they aren't in
+    /// the sidebar or the print page, and the arrows to the previous and next
+    /// chapter skip them.
+    pub fn with_hidden_chapters(mut self, chapters: Vec<String>) -> Self {
+        self.hidden_chapters = chapters;
+        self
+    }
+
     /// Returns the links to a page in the other languages.
     fn language_links(&self, page: &Path) -> serde_json::Value {
         let path_to_root = fs::path_to_root(page);
@@ -70,6 +83,7 @@ impl HtmlHandlebars {
         chapter_tree: &ChapterTree<'_>,
         prev_ch: Option<&Chapter>,
         next_ch: Option<&Chapter>,
+        is_index: bool,
         mut ctx: RenderChapterContext<'_>,
     ) -> Result<()> {
         // FIXME: This should be made DRY-er and rely less on mutable state
@@ -163,7 +177,7 @@ impl HtmlHandlebars {
         let out_path = ctx.destination.join(filepath);
         fs::write(&out_path, rendered)?;
 
-        if prev_ch.is_none() {
+        if is_index {
             ctx.data.insert("path".to_owned(), json!("index.md"));
             ctx.data.insert("path_to_root".to_owned(), json!(""));
             ctx.data.insert("is_index".to_owned(), json!(true));
@@ -409,7 +423,12 @@ impl Renderer for HtmlHandlebars {
         let locale = Locale::new(book_config.language.as_deref().unwrap_or_default());
         self.register_hbs_helpers(&mut handlebars, &html_config, locale);
 
-        let mut data = make_data(&ctx.root, book, &ctx.config, &html_config, &theme)?;
+        let hidden = hidden_paths(book, &self.hidden_chapters)?;
+        let is_hidden = |tree: &ChapterTree<'_>| {
+            (tree.chapter.path.as_ref()).is_some_and(|path| hidden.contains(path))
+        };
+        let navigation = without_hidden(book, &hidden);
+        let mut data = make_data(&ctx.root, &navigation, &ctx.config, &html_config, &theme)?;
         data.insert(
             "ui_texts".to_owned(),
             json!(serde_json::to_string(locale.texts)?),
@@ -478,18 +497,27 @@ impl Renderer for HtmlHandlebars {
             fs::write(destination.join("CNAME"), format!("{cname}\n"))?;
         }
 
-        for (i, chapter_tree) in chapter_trees.iter().enumerate() {
-            let previous = (i != 0).then(|| chapter_trees[i - 1].chapter);
-            let next = (i != chapter_trees.len() - 1).then(|| chapter_trees[i + 1].chapter);
-            let ctx = RenderChapterContext {
-                handlebars: &handlebars,
-                destination: destination.to_path_buf(),
-                data: data.clone(),
-                book_config: book_config.clone(),
-                html_config: html_config.clone(),
-                chapter_titles: &ctx.chapter_titles,
-            };
-            self.render_chapter(chapter_tree, previous, next, ctx)?;
+        let chapter_ctx = || RenderChapterContext {
+            handlebars: &handlebars,
+            destination: destination.to_path_buf(),
+            data: data.clone(),
+            book_config: book_config.clone(),
+            html_config: html_config.clone(),
+            chapter_titles: &ctx.chapter_titles,
+        };
+        let visible: Vec<_> = chapter_trees
+            .iter()
+            .filter(|tree| !is_hidden(tree))
+            .collect();
+        for (i, chapter_tree) in visible.iter().enumerate() {
+            let previous = (i != 0).then(|| visible[i - 1].chapter);
+            let next = visible.get(i + 1).map(|tree| tree.chapter);
+            self.render_chapter(chapter_tree, previous, next, i == 0, chapter_ctx())?;
+        }
+        // Hidden chapters are outside of the order of the chapters, so they
+        // don't have arrows.
+        for chapter_tree in chapter_trees.iter().filter(|tree| is_hidden(tree)) {
+            self.render_chapter(chapter_tree, None, None, false, chapter_ctx())?;
         }
 
         // Render 404 page
@@ -499,6 +527,10 @@ impl Renderer for HtmlHandlebars {
 
         // Render the print version.
         if html_config.print.enable {
+            let chapter_trees = chapter_trees
+                .into_iter()
+                .filter(|tree| !is_hidden(tree))
+                .collect();
             let print_rendered =
                 self.render_print_page(ctx, &handlebars, &mut data, chapter_trees)?;
 
@@ -700,6 +732,85 @@ fn make_data(
 
     debug!("[*]: JSON constructed");
     Ok(data)
+}
+
+/// Returns the paths of the hidden chapters and of their sub-chapters.
+///
+/// `hidden_chapters` are paths like in `SUMMARY.md`, or patterns like
+/// `drafts/**`: `*` stands for any characters in a directory, `**` for any
+/// directories.
+fn hidden_paths(book: &Book, hidden_chapters: &[String]) -> Result<HashSet<PathBuf>> {
+    fn visit(
+        items: &[BookItem],
+        parent_hidden: bool,
+        patterns: &GlobSet,
+        found: &mut [bool],
+        hidden: &mut HashSet<PathBuf>,
+    ) {
+        for item in items {
+            let BookItem::Chapter(ch) = item else {
+                continue;
+            };
+            let mut is_hidden = parent_hidden;
+            if let Some(path) = &ch.path {
+                // Like in `SUMMARY.md`, with `/`, but without `./`.
+                let path_in_summary = (path.components())
+                    .filter(|component| *component != Component::CurDir)
+                    .map(|component| component.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                for i in patterns.matches(&path_in_summary) {
+                    found[i] = true;
+                    is_hidden = true;
+                }
+                if is_hidden {
+                    hidden.insert(path.clone());
+                }
+            }
+            visit(&ch.sub_items, is_hidden, patterns, found, hidden);
+        }
+    }
+
+    let mut patterns = GlobSetBuilder::new();
+    for pattern in hidden_chapters {
+        let glob = GlobBuilder::new(pattern.trim_start_matches("./"))
+            .literal_separator(true)
+            .build()
+            .with_context(|| {
+                format!("`{pattern}` in `output.html.hidden-chapters` isn't a valid pattern")
+            })?;
+        patterns.add(glob);
+    }
+    let patterns = patterns.build()?;
+    let mut found = vec![false; hidden_chapters.len()];
+    let mut hidden = HashSet::new();
+    visit(&book.items, false, &patterns, &mut found, &mut hidden);
+    if let Some(i) = found.iter().position(|found| !found) {
+        bail!(
+            "`{}` in `output.html.hidden-chapters` doesn't match any chapter in SUMMARY.md",
+            hidden_chapters[i]
+        );
+    }
+    Ok(hidden)
+}
+
+/// Returns the book without the hidden chapters, for the sidebar.
+fn without_hidden(book: &Book, hidden: &HashSet<PathBuf>) -> Book {
+    fn retain(items: &mut Vec<BookItem>, hidden: &HashSet<PathBuf>) {
+        items.retain(|item| match item {
+            BookItem::Chapter(ch) => !(ch.path.as_ref()).is_some_and(|path| hidden.contains(path)),
+            _ => true,
+        });
+        for item in items {
+            if let BookItem::Chapter(ch) = item {
+                retain(&mut ch.sub_items, hidden);
+            }
+        }
+    }
+
+    let mut book = book.clone();
+    retain(&mut book.items, hidden);
+    book
 }
 
 struct RenderChapterContext<'a> {

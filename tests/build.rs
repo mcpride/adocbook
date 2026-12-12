@@ -427,3 +427,132 @@ fn init() {
     build(&dir);
     assert_contains(&read(&dir, "book/chapter_1.html"), r#"<h1 id="chapter-1">"#);
 }
+
+#[test]
+fn hidden_chapters() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nhidden-chapters = [\"imprint.adoc\", \"./secret.adoc\"]\n\n\
+             [language.de]\n",
+        ),
+        (
+            "src/SUMMARY.md",
+            "[Imprint](imprint.adoc)\n\n- [One](one.adoc)\n- [Secret](secret.adoc)\n  \
+             - [Sub](sub.adoc)\n- [Two](two.adoc)\n",
+        ),
+        ("src/imprint.adoc", "= Imprint\n\nThe imprint\n"),
+        ("src/imprint.de.adoc", "= Impressum\n"),
+        ("src/one.adoc", "= One\n\nxref:imprint.adoc[Imprint]\n"),
+        ("src/secret.adoc", "= Secret\n"),
+        ("src/sub.adoc", "= Sub\n"),
+        ("src/two.adoc", "= Two\n"),
+    ]);
+    build(&dir);
+
+    // The hidden chapters are rendered, but they aren't in the sidebar.
+    for toc in ["book/toc.html", "book/de/toc.html"] {
+        let toc = read(&dir, toc);
+        assert_contains(&toc, r#"href="one.html""#);
+        assert_contains(&toc, r#"href="two.html""#);
+        for hidden in ["imprint.html", "secret.html", "sub.html"] {
+            assert!(!toc.contains(hidden), "{hidden} in {toc}");
+        }
+    }
+    assert_contains(&read(&dir, "book/imprint.html"), "The imprint");
+    assert_contains(
+        &read(&dir, "book/de/imprint.html"),
+        r#"<h1 id="impressum">"#,
+    );
+    assert_contains(&read(&dir, "book/sub.html"), r#"<h1 id="sub">"#);
+
+    // The arrows skip them, and they don't have any.
+    let one = read(&dir, "book/one.html");
+    assert!(!one.contains(r#"rel="prev""#));
+    assert_contains(&one, r#"rel="next prefetch" href="two.html""#);
+    assert_contains(
+        &read(&dir, "book/two.html"),
+        r#"rel="prev" href="one.html""#,
+    );
+    let imprint = read(&dir, "book/imprint.html");
+    assert!(!imprint.contains(r#"rel="prev""#) && !imprint.contains(r#"rel="next"#));
+
+    // The first page is the first chapter that isn't hidden.
+    assert_contains(&read(&dir, "book/index.html"), r#"<h1 id="one">"#);
+    assert_contains(&read(&dir, "book/de/index.html"), r#"<h1 id="one">"#);
+
+    // The print page leaves them out and links to them.
+    let print = read(&dir, "book/print.html");
+    assert_contains(&print, r#"<h1 id="one">"#);
+    assert_contains(&print, r#"<a href="imprint.html">Imprint</a>"#);
+    for hidden in ["The imprint", r#"id="secret""#, r#"id="sub""#] {
+        assert!(!print.contains(hidden), "{hidden} in print.html");
+    }
+}
+
+#[test]
+fn unknown_hidden_chapter() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nhidden-chapters = [\"imprnt.adoc\"]\n",
+        ),
+        ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+        ("src/one.adoc", "= One\n"),
+    ]);
+    let output = adocbook(dir.path(), &["build"]);
+    assert!(!output.status.success());
+    assert_contains(
+        &String::from_utf8_lossy(&output.stderr),
+        "`imprnt.adoc` in `output.html.hidden-chapters` doesn't match any chapter in SUMMARY.md",
+    );
+}
+
+#[test]
+fn hidden_chapters_with_patterns() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nhidden-chapters = [\"./drafts/**\", \"blog/*.adoc\"]\n",
+        ),
+        (
+            "src/SUMMARY.md",
+            "- [One](one.adoc)\n- [Draft](drafts/draft.adoc)\n- [Deep](drafts/x/deep.adoc)\n\
+             - [Blog](blog.adoc)\n- [Post](blog/post.adoc)\n- [Old](blog/2025/old.adoc)\n",
+        ),
+        ("src/one.adoc", "= One\n"),
+        ("src/drafts/draft.adoc", "= Draft\n"),
+        ("src/drafts/x/deep.adoc", "= Deep\n"),
+        ("src/blog.adoc", "= Blog\n"),
+        ("src/blog/post.adoc", "= Post\n"),
+        ("src/blog/2025/old.adoc", "= Old\n"),
+    ]);
+    build(&dir);
+    let toc = read(&dir, "book/toc.html");
+    // `**` is any directories, `*` only matches in one directory.
+    for visible in ["one.html", "blog.html", "blog/2025/old.html"] {
+        assert_contains(&toc, &format!(r#"href="{visible}""#));
+    }
+    for hidden in ["drafts/draft.html", "drafts/x/deep.html", "blog/post.html"] {
+        assert!(!toc.contains(hidden), "{hidden} in {toc}");
+        assert!(dir.path().join("book").join(hidden).exists(), "{hidden}");
+    }
+}
+
+#[test]
+fn invalid_hidden_chapter_pattern() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nhidden-chapters = [\"drafts/[\"]\n",
+        ),
+        ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+        ("src/one.adoc", "= One\n"),
+    ]);
+    let output = adocbook(dir.path(), &["build"]);
+    assert!(!output.status.success());
+    assert_contains(
+        &String::from_utf8_lossy(&output.stderr),
+        "`drafts/[` in `output.html.hidden-chapters` isn't a valid pattern",
+    );
+}

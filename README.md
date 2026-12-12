@@ -44,6 +44,8 @@ German. Its source is in [`example/`](example/).
 - The `env-adocbook` attribute is set, so you can use `ifdef::env-adocbook[]` for
   content that should only appear in adocBook.
 - There's no `test` command.
+- Chapters can be left out of the navigation, see
+  [below](#chapters-outside-the-navigation).
 - If your book has its own `theme/index.hbs`, add this line to its `<head>`:
 
   ```html
@@ -112,6 +114,45 @@ src/
 
 You can translate the files by hand or with a tool. The sample book uses
 [Susi](https://github.com/mcpride/susi-the-cat).
+
+## Chapters outside the navigation
+
+Pages like an imprint, drafts or blog posts that you list on a page of their
+own can be left out of the navigation:
+
+```toml
+[output.html]
+hidden-chapters = ["imprint.adoc", "drafts/**", "blog/*.adoc"]
+```
+
+The entries are paths like in `SUMMARY.md`, or patterns: `*` stands for any
+characters in a directory, `**` for any directories. So `blog/*.adoc` hides
+`blog/post.adoc`, but not `blog/2026/post.adoc`. An entry that doesn't match
+any chapter is an error.
+
+The chapters still have to be in `SUMMARY.md`. A link that isn't in the list
+doesn't get a number, which suits a page like an imprint at the end:
+
+```markdown
+- [Introduction](intro.adoc)
+- [Installation](install.adoc)
+
+[Imprint](imprint.adoc)
+```
+
+These chapters and their sub-chapters are rendered as usual, but they aren't in
+the sidebar or on the print page, and the arrows to the previous and next
+chapter skip them. Link to them yourself, for example from a footer or from a
+page that lists the blog posts.
+
+They're still published, and the search finds them. To change that, turn the
+search off for chapters or whole directories:
+
+```toml
+[output.html.search.chapter]
+"imprint.adoc" = { enable = false }
+"drafts" = { enable = false }
+```
 
 ## How it's built
 
