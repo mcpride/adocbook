@@ -211,6 +211,7 @@ fn adoc_options(ctx: &AsciidocContext<'_>, locale: Locale) -> Options {
 fn report_warnings(document: &Document<'_>, ctx: &AsciidocContext<'_>) {
     let chapter = ctx.src_dir.join(ctx.source_path);
     let chapter = relative_to_root(&chapter, ctx.root);
+    let chapter_dir = ctx.chapter_dir();
     for warning in document.warnings() {
         if warning.severity < WarningSeverity::Warning {
             continue;
@@ -224,7 +225,8 @@ fn report_warnings(document: &Document<'_>, ctx: &AsciidocContext<'_>) {
         };
         let file = file.map_or_else(
             || chapter.clone(),
-            |file| relative_to_root(Path::new(file), ctx.root),
+            // The paths of included files are relative to the chapter.
+            |file| relative_to_root(&chapter_dir.join(file), ctx.root),
         );
         let message = &warning.warning;
         if file == chapter {

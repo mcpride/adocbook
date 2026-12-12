@@ -242,6 +242,24 @@ fn includes_outside_of_the_book() {
 }
 
 #[test]
+fn warnings_in_included_files() {
+    let dir = book(&[
+        ("src/SUMMARY.md", "- [One](sub/one.adoc)\n"),
+        ("src/sub/one.adoc", "= One\n\ninclude::_a.adoc[]\n"),
+        (
+            "src/sub/_a.adoc",
+            "include::missing.adoc[]\n\ninclude::../parts/_b.adoc[]\n",
+        ),
+        ("src/parts/_b.adoc", "B\n\ninclude::missing.adoc[]\n"),
+    ]);
+    let log = build(&dir);
+    for file in ["src/sub/_a.adoc:1", "src/parts/_b.adoc:3"] {
+        let message = "include file not found: missing.adoc (included in src/sub/one.adoc)";
+        assert_contains(&log, &format!("WARN {file}: {message}"));
+    }
+}
+
+#[test]
 fn encoding_of_includes() {
     let dir = book(&[
         ("src/SUMMARY.md", "- [One](one.adoc)\n"),
