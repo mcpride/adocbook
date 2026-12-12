@@ -851,6 +851,114 @@ fn content_collections_report_invalid_metadata() {
 }
 
 #[test]
+fn sitemap_has_all_languages() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nsitemap = \"https://example.com/book\"\n\
+             hidden-chapters = [\"imprint.md\"]\nauto-chapters = [\"posts/*\"]\n\n\
+             [language.de]\n\n[language.fr]\n",
+        ),
+        (
+            "src/SUMMARY.md",
+            "- [Intro](intro.adoc)\n- [Draft]()\n- [Sub](sub/README.md)\n- [New](new.adoc)\n\n\
+             [Imprint](imprint.md)\n",
+        ),
+        ("src/intro.adoc", "= Intro\n:revdate: 2026-12-12\n"),
+        ("src/intro.de.adoc", "= Intro\n:revdate: 2026-12-13\n"),
+        ("src/intro.fr.adoc", "= Intro\n:revdate: 13 décembre\n"),
+        (
+            "src/sub/README.md",
+            "---\ndate: 2026-12-14T23:30:00Z\n---\n# Sub\n",
+        ),
+        ("src/sub/README.fr.md", "# Sub\n"),
+        ("src/new.adoc", "= New\n:page-draft:\n"),
+        ("src/new.de.adoc", "= Neu\n"),
+        ("src/imprint.md", "# Imprint\n"),
+        ("src/posts/50% für A&B #1.md", "# Post\n"),
+        ("src/sitemap.xml", "Old"),
+    ]);
+    let log = build(&dir);
+    assert!(!log.contains("WARN"), "{log}");
+    let links = |languages: &[(&str, &str)]| -> String {
+        (languages.iter())
+            .map(|(code, url)| {
+                format!("    <xhtml:link rel=\"alternate\" hreflang=\"{code}\" href=\"{url}\"/>\n")
+            })
+            .collect()
+    };
+    let intro = links(&[
+        ("en", "https://example.com/book/"),
+        ("de", "https://example.com/book/de/"),
+        ("fr", "https://example.com/book/fr/"),
+    ]);
+    let sub = links(&[
+        ("en", "https://example.com/book/sub/index.html"),
+        ("fr", "https://example.com/book/fr/sub/index.html"),
+    ]);
+    let expected = [
+        ("", "    <lastmod>2026-12-12</lastmod>\n", &*intro),
+        ("de/", "    <lastmod>2026-12-13</lastmod>\n", &*intro),
+        ("fr/", "", &*intro),
+        (
+            "sub/index.html",
+            "    <lastmod>2026-12-14</lastmod>\n",
+            &*sub,
+        ),
+        ("fr/sub/index.html", "", &*sub),
+        // The original is a draft.
+        ("de/new.html", "", ""),
+        ("imprint.html", "", ""),
+        ("posts/50%25%20f%C3%BCr%20A&amp;B%20%231.html", "", ""),
+    ];
+    let expected: String = (expected.iter())
+        .map(|(path, date, links)| {
+            format!(
+                "  <url>\n    <loc>https://example.com/book/{path}</loc>\n{date}{links}  </url>\n"
+            )
+        })
+        .collect();
+    let sitemap = read(&dir, "book/sitemap.xml");
+    let urls = sitemap.split_once("xhtml\">\n").unwrap().1;
+    assert_eq!(urls, expected + "</urlset>\n");
+}
+
+#[test]
+fn sitemap_has_the_start_page_once() {
+    let config = "[output.html]\nsitemap = \"https://example.com/\"\n";
+    let dir = book(&[
+        ("book.toml", config),
+        ("src/SUMMARY.md", "- [A](a.adoc)\n- [B](index.adoc)\n"),
+        ("src/a.adoc", "= A\n"),
+        ("src/index.adoc", "= B\n"),
+    ]);
+    build(&dir);
+    let sitemap = read(&dir, "book/sitemap.xml");
+    assert_eq!(sitemap.matches("<loc>").count(), 2, "{sitemap}");
+    // `index.html` is the second chapter.
+    assert_contains(&sitemap, "<loc>https://example.com/a.html</loc>");
+    assert_contains(&sitemap, "<loc>https://example.com/</loc>");
+    // There is nothing to link to.
+    assert!(!sitemap.contains("hreflang"));
+}
+
+#[test]
+fn sitemap_needs_an_address() {
+    for value in ["true", "\"/book/\"", "\"https://\"", "\"https://a.com/?b\""] {
+        let dir = book(&[
+            ("book.toml", &format!("[output.html]\nsitemap = {value}\n")),
+            ("src/SUMMARY.md", "- [A](a.adoc)\n"),
+            ("src/a.adoc", "= A\n"),
+        ]);
+        let output = adocbook(dir.path(), &["build"]);
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{value}: {log}");
+        assert_contains(&log, "Invalid `output.html.sitemap`");
+        assert!(!dir.path().join("book/sitemap.xml").exists());
+    }
+}
+
+#[test]
 fn content_collections_are_optional() {
     let dir = book(BLOG);
     build(&dir);

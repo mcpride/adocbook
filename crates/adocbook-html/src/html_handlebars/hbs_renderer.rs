@@ -1,6 +1,6 @@
 use super::helpers;
 use super::static_files::StaticFiles;
-use crate::html::{AsciidocConfig, ChapterTree};
+use crate::html::{AsciidocConfig, ChapterTree, Page};
 use crate::html::{build_trees, render_content_collections, render_markdown, serialize};
 use crate::locale::Locale;
 use crate::theme::Theme;
@@ -401,6 +401,14 @@ impl Renderer for HtmlHandlebars {
     }
 
     fn render(&self, ctx: &RenderContext) -> Result<()> {
+        self.render_pages(ctx).map(drop)
+    }
+}
+
+impl HtmlHandlebars {
+    /// Renders the book like [`Renderer::render`], and returns the pages of its
+    /// chapters.
+    pub fn render_pages(&self, ctx: &RenderContext) -> Result<Vec<Page>> {
         let book_config = &ctx.config.book;
         let html_config = ctx.config.html_config().unwrap_or_default();
         let src_dir = ctx.root.join(&ctx.config.book.src);
@@ -555,6 +563,14 @@ impl Renderer for HtmlHandlebars {
         let content_collections = (self.content_collections)
             .then(|| render_content_collections(&chapter_trees))
             .transpose()?;
+        // A chapter with the name `index` replaces the copy of the first one.
+        let start = (chapter_trees.iter())
+            .find(|tree| tree.html_path == Path::new("index.html"))
+            .or(visible.first().copied())
+            .map(|tree| &tree.html_path);
+        let pages = (chapter_trees.iter())
+            .map(|tree| Page::new(tree, Some(&tree.html_path) == start))
+            .collect();
 
         // Render the print version.
         if html_config.print.enable {
@@ -593,7 +609,7 @@ impl Renderer for HtmlHandlebars {
 
         info!("HTML book written to `{}`", destination.display());
 
-        Ok(())
+        Ok(pages)
     }
 }
 

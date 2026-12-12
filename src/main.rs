@@ -17,6 +17,7 @@ mod auto_chapters;
 mod book;
 mod cmd;
 mod language;
+mod sitemap;
 
 const VERSION: &str = concat!("v", clap::crate_version!());
 

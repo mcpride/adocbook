@@ -2,6 +2,7 @@
 
 use crate::auto_chapters;
 use crate::language::{self, HtmlRenderer};
+use crate::sitemap::BaseUrl;
 use anyhow::{Context, Result};
 use mdbook_core::config::Config;
 use mdbook_core::utils::fs;
@@ -59,13 +60,16 @@ fn load_config(path: &Path) -> Result<(Config, HtmlRenderer, Vec<String>)> {
         take_html_setting(&mut table, "auto-chapters").with_context(invalid_config)?;
     let content_collections =
         take_html_setting(&mut table, "content-collections").with_context(invalid_config)?;
+    let sitemap: Option<BaseUrl> =
+        take_html_setting(&mut table, "sitemap").with_context(invalid_config)?;
     let renderer = HtmlRenderer {
         asciidoc: take_table(&mut table, "asciidoc").with_context(invalid_config)?,
         languages: take_table(&mut table, "language").with_context(invalid_config)?,
         hidden_chapters: take_html_setting(&mut table, "hidden-chapters")
             .with_context(invalid_config)?,
-        front_matter: content_collections || !auto_chapters.is_empty(),
+        front_matter: content_collections || sitemap.is_some() || !auto_chapters.is_empty(),
         content_collections,
+        sitemap,
         ..Default::default()
     };
     let config = table.try_into().with_context(invalid_config)?;

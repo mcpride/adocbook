@@ -7,7 +7,8 @@
 //! original.
 
 use crate::auto_chapters;
-use adocbook_html::{AsciidocConfig, AttributeValue, ChapterInfo, HtmlHandlebars};
+use crate::sitemap::{self, BaseUrl, Translation};
+use adocbook_html::{AsciidocConfig, AttributeValue, ChapterInfo, HtmlHandlebars, Page};
 use anyhow::{Context, Result, bail};
 use mdbook_core::book::Chapter;
 use mdbook_core::config::Config;
@@ -81,6 +82,8 @@ pub struct HtmlRenderer {
     pub front_matter: bool,
     /// `content-collections` in `[output.html]`.
     pub content_collections: bool,
+    /// `sitemap` in `[output.html]`.
+    pub sitemap: Option<BaseUrl>,
 }
 
 impl Renderer for HtmlRenderer {
@@ -93,18 +96,35 @@ impl Renderer for HtmlRenderer {
             .languages
             .keys()
             .map(|code| (code.clone(), format!("{code}/")));
-        HtmlHandlebars::new()
+        let pages = HtmlHandlebars::new()
             .with_asciidoc(self.asciidoc.clone())
             .with_languages(links.collect())
             .with_hidden_chapters(self.hidden_chapters.clone())
             .with_unlisted_chapters(self.auto_chapter_paths().cloned().collect())
             .with_front_matter(self.front_matter)
             .with_content_collections(self.content_collections)
-            .render(ctx)?;
+            .render_pages(ctx)?;
 
+        let mut translations = Vec::new();
         for (code, language) in &self.languages {
-            self.render_translation(ctx, code, language)
+            let pages = self
+                .render_translation(ctx, code, language)
                 .with_context(|| format!("Unable to build the book in the language `{code}`"))?;
+            translations.push(Translation {
+                language: code.clone(),
+                dir: format!("{code}/"),
+                pages,
+            });
+        }
+
+        if let Some(base_url) = &self.sitemap {
+            let original = Translation {
+                language: ctx.config.book.language.clone().unwrap_or_default(),
+                dir: String::new(),
+                pages,
+            };
+            let sitemap = sitemap::render(base_url, &original, &translations);
+            fs::write(ctx.destination.join("sitemap.xml"), sitemap)?;
         }
         Ok(())
     }
@@ -116,7 +136,7 @@ impl HtmlRenderer {
         original: &RenderContext,
         code: &str,
         language: &Language,
-    ) -> Result<()> {
+    ) -> Result<Vec<Page>> {
         info!("Building the book in the language `{code}`");
         let src_dir = original.source_dir();
         let config = translate_config(&original.config, code, language)?;
@@ -160,7 +180,7 @@ impl HtmlRenderer {
             .with_unlisted_chapters(unlisted_chapters)
             .with_front_matter(self.front_matter)
             .with_content_collections(self.content_collections)
-            .render(&ctx)
+            .render_pages(&ctx)
     }
 
     /// Replaces the chapters by their translations.

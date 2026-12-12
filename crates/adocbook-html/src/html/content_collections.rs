@@ -108,7 +108,7 @@ fn entry<'a>(chapter_tree: &'a ChapterTree<'_>) -> Entry<'a> {
 }
 
 /// Parses a date like `2026-12-31` or `2026-12-31T10:30:00Z`.
-fn parse_date(text: &str) -> Option<DateTime<Utc>> {
+pub(super) fn parse_date(text: &str) -> Option<DateTime<Utc>> {
     if let Ok(date) = DateTime::parse_from_rfc3339(text) {
         return Some(date.to_utc());
     }

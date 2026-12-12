@@ -11,8 +11,10 @@
 //! 3. Serialize the tree to HTML in [`serialize()`].
 
 use crate::locale::Locale;
+use crate::utils::ToUrlPath;
 use anyhow::Result;
-use content_collections::{Metadata, heading, parse_front_matter, take_front_matter};
+use chrono::NaiveDate;
+use content_collections::{Metadata, heading, parse_date, parse_front_matter, take_front_matter};
 use ego_tree::Tree;
 use mdbook_core::book::Chapter;
 use mdbook_core::config::{HtmlConfig, RustEdition};
@@ -150,6 +152,36 @@ pub(crate) fn build_trees<'book>(
             }
         })
         .collect()
+}
+
+/// A page of a rendered book.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Page {
+    /// The address, relative to the root of the book.
+    pub url: String,
+    /// Whether `index.html` is the same page.
+    pub is_start: bool,
+    /// The chapter's source file, relative to the source directory.
+    pub source_path: Option<PathBuf>,
+    /// The date in the header or the front matter.
+    pub date: Option<NaiveDate>,
+    /// Whether the chapter isn't finished yet.
+    pub draft: bool,
+}
+
+impl Page {
+    pub(crate) fn new(chapter_tree: &ChapterTree<'_>, is_start: bool) -> Page {
+        let metadata = &chapter_tree.metadata;
+        let date = metadata.date.as_deref().and_then(parse_date);
+        Page {
+            url: chapter_tree.html_path.to_url_path(),
+            is_start,
+            source_path: chapter_tree.chapter.source_path.clone(),
+            date: date.map(|date| date.date_naive()),
+            draft: metadata.draft.unwrap_or_default(),
+        }
+    }
 }
 
 /// What a chapter says about itself, for chapters that aren't in `SUMMARY.md`.
