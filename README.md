@@ -117,15 +117,21 @@ You can translate the files by hand or with a tool. The sample book uses
 
 ## Chapters outside the navigation
 
-Pages like an imprint can be left out of the navigation:
+Pages like an imprint, drafts or blog posts that you list on a page of their
+own can be left out of the navigation:
 
 ```toml
 [output.html]
-hidden-chapters = ["imprint.adoc"]
+hidden-chapters = ["imprint.adoc", "drafts/**", "blog/*.adoc"]
 ```
 
-They still have to be in `SUMMARY.md`, best at the end as a link that isn't in
-the list, so that they don't get a number:
+The entries are paths like in `SUMMARY.md`, or patterns: `*` stands for any
+characters in a directory, `**` for any directories. So `blog/*.adoc` hides
+`blog/post.adoc`, but not `blog/2026/post.adoc`. An entry that doesn't match
+any chapter is an error.
+
+The chapters still have to be in `SUMMARY.md`. A link that isn't in the list
+doesn't get a number, which suits a page like an imprint at the end:
 
 ```markdown
 - [Introduction](intro.adoc)
@@ -136,12 +142,16 @@ the list, so that they don't get a number:
 
 These chapters and their sub-chapters are rendered as usual, but they aren't in
 the sidebar or on the print page, and the arrows to the previous and next
-chapter skip them. Link to them yourself, for example from a footer. They're
-still found by the search, unless you turn that off:
+chapter skip them. Link to them yourself, for example from a footer or from a
+page that lists the blog posts.
+
+They're still published, and the search finds them. To change that, turn the
+search off for chapters or whole directories:
 
 ```toml
-[output.html.search.chapter."imprint.adoc"]
-enable = false
+[output.html.search.chapter]
+"imprint.adoc" = { enable = false }
+"drafts" = { enable = false }
 ```
 
 ## How it's built

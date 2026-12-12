@@ -41,6 +41,7 @@ dependencies = [
  "ego-tree",
  "elasticlunr-rs",
  "font-awesome-as-a-crate",
+ "globset",
  "handlebars",
  "hex",
  "html5ever",

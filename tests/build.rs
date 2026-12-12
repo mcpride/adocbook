@@ -504,6 +504,55 @@ fn unknown_hidden_chapter() {
     assert!(!output.status.success());
     assert_contains(
         &String::from_utf8_lossy(&output.stderr),
-        "`imprnt.adoc` in `output.html.hidden-chapters` isn't a chapter in SUMMARY.md",
+        "`imprnt.adoc` in `output.html.hidden-chapters` doesn't match any chapter in SUMMARY.md",
+    );
+}
+
+#[test]
+fn hidden_chapters_with_patterns() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nhidden-chapters = [\"./drafts/**\", \"blog/*.adoc\"]\n",
+        ),
+        (
+            "src/SUMMARY.md",
+            "- [One](one.adoc)\n- [Draft](drafts/draft.adoc)\n- [Deep](drafts/x/deep.adoc)\n\
+             - [Blog](blog.adoc)\n- [Post](blog/post.adoc)\n- [Old](blog/2025/old.adoc)\n",
+        ),
+        ("src/one.adoc", "= One\n"),
+        ("src/drafts/draft.adoc", "= Draft\n"),
+        ("src/drafts/x/deep.adoc", "= Deep\n"),
+        ("src/blog.adoc", "= Blog\n"),
+        ("src/blog/post.adoc", "= Post\n"),
+        ("src/blog/2025/old.adoc", "= Old\n"),
+    ]);
+    build(&dir);
+    let toc = read(&dir, "book/toc.html");
+    // `**` is any directories, `*` only matches in one directory.
+    for visible in ["one.html", "blog.html", "blog/2025/old.html"] {
+        assert_contains(&toc, &format!(r#"href="{visible}""#));
+    }
+    for hidden in ["drafts/draft.html", "drafts/x/deep.html", "blog/post.html"] {
+        assert!(!toc.contains(hidden), "{hidden} in {toc}");
+        assert!(dir.path().join("book").join(hidden).exists(), "{hidden}");
+    }
+}
+
+#[test]
+fn invalid_hidden_chapter_pattern() {
+    let dir = book(&[
+        (
+            "book.toml",
+            "[output.html]\nhidden-chapters = [\"drafts/[\"]\n",
+        ),
+        ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+        ("src/one.adoc", "= One\n"),
+    ]);
+    let output = adocbook(dir.path(), &["build"]);
+    assert!(!output.status.success());
+    assert_contains(
+        &String::from_utf8_lossy(&output.stderr),
+        "`drafts/[` in `output.html.hidden-chapters` isn't a valid pattern",
     );
 }

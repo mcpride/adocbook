@@ -9,7 +9,7 @@ use mdbook_driver::MDBook;
 use mdbook_summary::{SummaryItem, parse_summary};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tracing::debug;
 
 /// Loads a book from its root directory.
@@ -45,7 +45,7 @@ pub fn load(book_dir: &Path) -> Result<MDBook> {
 ///
 /// The tables and settings of adocBook have to be removed, because mdBook
 /// doesn't accept unknown ones.
-fn load_config(path: &Path) -> Result<(Config, AsciidocConfig, Languages, Vec<PathBuf>)> {
+fn load_config(path: &Path) -> Result<(Config, AsciidocConfig, Languages, Vec<String>)> {
     if !path.exists() {
         return Ok(Default::default());
     }
@@ -60,7 +60,7 @@ fn load_config(path: &Path) -> Result<(Config, AsciidocConfig, Languages, Vec<Pa
 }
 
 /// Takes `hidden-chapters` out of `[output.html]`.
-fn take_hidden_chapters(table: &mut toml::Table) -> Result<Vec<PathBuf>> {
+fn take_hidden_chapters(table: &mut toml::Table) -> Result<Vec<String>> {
     let html = (table.get_mut("output"))
         .and_then(|output| output.as_table_mut())
         .and_then(|output| output.get_mut("html"))

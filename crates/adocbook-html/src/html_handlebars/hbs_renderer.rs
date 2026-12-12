@@ -6,6 +6,7 @@ use crate::locale::Locale;
 use crate::theme::Theme;
 use crate::utils::ToUrlPath;
 use anyhow::{Context, Result, bail};
+use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use handlebars::Handlebars;
 use mdbook_core::book::{Book, BookItem, Chapter};
 use mdbook_core::config::{BookConfig, Config, HtmlConfig};
@@ -29,7 +30,7 @@ pub(crate) const NOT_FOUND_CONTENT: &str = "# Document not found (404)\n\nThis U
 pub struct HtmlHandlebars {
     asciidoc: AsciidocConfig,
     languages: Vec<(String, String)>,
-    hidden_chapters: Vec<PathBuf>,
+    hidden_chapters: Vec<String>,
 }
 
 impl HtmlHandlebars {
@@ -56,10 +57,11 @@ impl HtmlHandlebars {
 
     /// Sets the chapters that are left out of the navigation, like an imprint.
     ///
-    /// They are paths like in `SUMMARY.md`. These chapters and their
-    /// sub-chapters are rendered, but they aren't in the sidebar or the print
-    /// page, and the arrows to the previous and next chapter skip them.
-    pub fn with_hidden_chapters(mut self, chapters: Vec<PathBuf>) -> Self {
+    /// They are paths like in `SUMMARY.md`, or patterns like `drafts/**`.
+    /// These chapters and their sub-chapters are rendered, but they aren't in
+    /// the sidebar or the print page, and the arrows to the previous and next
+    /// chapter skip them.
+    pub fn with_hidden_chapters(mut self, chapters: Vec<String>) -> Self {
         self.hidden_chapters = chapters;
         self
     }
@@ -733,16 +735,16 @@ fn make_data(
 }
 
 /// Returns the paths of the hidden chapters and of their sub-chapters.
-fn hidden_paths(book: &Book, hidden_chapters: &[PathBuf]) -> Result<HashSet<PathBuf>> {
-    fn normalize(path: &Path) -> PathBuf {
-        (path.components())
-            .filter(|component| *component != Component::CurDir)
-            .collect()
-    }
+///
+/// `hidden_chapters` are paths like in `SUMMARY.md`, or patterns like
+/// `drafts/**`: `*` stands for any characters in a directory, `**` for any
+/// directories.
+fn hidden_paths(book: &Book, hidden_chapters: &[String]) -> Result<HashSet<PathBuf>> {
     fn visit(
         items: &[BookItem],
         parent_hidden: bool,
-        wanted: &mut Vec<(PathBuf, bool)>,
+        patterns: &GlobSet,
+        found: &mut [bool],
         hidden: &mut HashSet<PathBuf>,
     ) {
         for item in items {
@@ -751,30 +753,42 @@ fn hidden_paths(book: &Book, hidden_chapters: &[PathBuf]) -> Result<HashSet<Path
             };
             let mut is_hidden = parent_hidden;
             if let Some(path) = &ch.path {
-                let path_normalized = normalize(path);
-                for (wanted, found) in wanted.iter_mut() {
-                    if *wanted == path_normalized {
-                        *found = true;
-                        is_hidden = true;
-                    }
+                // Like in `SUMMARY.md`, with `/`, but without `./`.
+                let path_in_summary = (path.components())
+                    .filter(|component| *component != Component::CurDir)
+                    .map(|component| component.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                for i in patterns.matches(&path_in_summary) {
+                    found[i] = true;
+                    is_hidden = true;
                 }
                 if is_hidden {
                     hidden.insert(path.clone());
                 }
             }
-            visit(&ch.sub_items, is_hidden, wanted, hidden);
+            visit(&ch.sub_items, is_hidden, patterns, found, hidden);
         }
     }
 
-    let mut wanted: Vec<_> = (hidden_chapters.iter())
-        .map(|path| (normalize(path), false))
-        .collect();
+    let mut patterns = GlobSetBuilder::new();
+    for pattern in hidden_chapters {
+        let glob = GlobBuilder::new(pattern.trim_start_matches("./"))
+            .literal_separator(true)
+            .build()
+            .with_context(|| {
+                format!("`{pattern}` in `output.html.hidden-chapters` isn't a valid pattern")
+            })?;
+        patterns.add(glob);
+    }
+    let patterns = patterns.build()?;
+    let mut found = vec![false; hidden_chapters.len()];
     let mut hidden = HashSet::new();
-    visit(&book.items, false, &mut wanted, &mut hidden);
-    if let Some((path, _)) = wanted.iter().find(|(_, found)| !found) {
+    visit(&book.items, false, &patterns, &mut found, &mut hidden);
+    if let Some(i) = found.iter().position(|found| !found) {
         bail!(
-            "`{}` in `output.html.hidden-chapters` isn't a chapter in SUMMARY.md",
-            path.display()
+            "`{}` in `output.html.hidden-chapters` doesn't match any chapter in SUMMARY.md",
+            hidden_chapters[i]
         );
     }
     Ok(hidden)

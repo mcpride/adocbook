@@ -70,7 +70,7 @@ pub struct HtmlRenderer {
     pub asciidoc: AsciidocConfig,
     pub languages: Languages,
     /// `hidden-chapters` in `[output.html]`.
-    pub hidden_chapters: Vec<PathBuf>,
+    pub hidden_chapters: Vec<String>,
 }
 
 impl Renderer for HtmlRenderer {
