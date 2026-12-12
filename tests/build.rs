@@ -180,6 +180,109 @@ fn includes() {
 }
 
 #[test]
+fn nested_includes() {
+    let files = [
+        ("src/SUMMARY.md", "- [One](sub/one.adoc)\n"),
+        (
+            "src/sub/one.adoc",
+            "= One\n\ninclude::_a.adoc[]\n\ninclude::parts/_b.adoc[]\n\n\
+             |===\na|\ninclude::parts/_b.adoc[]\n|===\n",
+        ),
+        ("src/sub/_a.adoc", "A\n\ninclude::_c.adoc[]\n"),
+        (
+            "src/sub/parts/_b.adoc",
+            "B\n\ninclude::_d.adoc[]\n\ninclude::../_c.adoc[]\n",
+        ),
+        ("src/sub/_c.adoc", "Right C\n"),
+        ("src/sub/parts/_d.adoc", "Right D\n"),
+        // These have the same path, but relative to the root.
+        ("_c.adoc", "Wrong\n"),
+        ("parts/_d.adoc", "Wrong\n"),
+    ];
+    for safe_mode in ["safe", "unsafe"] {
+        let config = format!("[asciidoc]\nsafe-mode = \"{safe_mode}\"\n");
+        let dir = book(&[&files[..], &[("book.toml", &config)]].concat());
+        let log = build(&dir);
+        assert!(!log.contains("WARN"), "{log}");
+        let html = read(&dir, "book/sub/one.html");
+        assert_eq!(html.matches("Right C").count(), 3, "{html}");
+        assert_eq!(html.matches("Right D").count(), 2, "{html}");
+        assert!(!html.contains("Wrong"));
+    }
+}
+
+#[test]
+fn includes_outside_of_the_book() {
+    let dir = book(&[
+        ("book/src/SUMMARY.md", "- [One](sub/one.adoc)\n"),
+        ("book/src/sub/one.adoc", "= One\n\ninclude::_part.adoc[]\n"),
+        (
+            "book/src/sub/_part.adoc",
+            "include::../../../secret.txt[]\n\ninclude::../../../code.txt[]\n\n\
+             include::/code.txt[]\n",
+        ),
+        ("book/code.txt", "Code\n"),
+        ("secret.txt", "Secret\n"),
+        ("code.txt", "Secret\n"),
+    ]);
+    assert!(adocbook(dir.path(), &["build", "book"]).status.success());
+    let html = read(&dir, "book/book/sub/one.html");
+    assert!(!html.contains("<p>Secret"));
+    // These paths continue at the book's root.
+    assert_eq!(html.matches("<p>Code").count(), 2, "{html}");
+
+    fs::write(
+        dir.path().join("book/book.toml"),
+        "[asciidoc]\nsafe-mode = \"unsafe\"\n",
+    )
+    .unwrap();
+    assert!(adocbook(dir.path(), &["build", "book"]).status.success());
+    let html = read(&dir, "book/book/sub/one.html");
+    assert_eq!(html.matches("<p>Secret").count(), 2, "{html}");
+}
+
+#[test]
+fn warnings_in_included_files() {
+    let dir = book(&[
+        ("src/SUMMARY.md", "- [One](sub/one.adoc)\n"),
+        ("src/sub/one.adoc", "= One\n\ninclude::_a.adoc[]\n"),
+        (
+            "src/sub/_a.adoc",
+            "include::missing.adoc[]\n\ninclude::../parts/_b.adoc[]\n",
+        ),
+        ("src/parts/_b.adoc", "B\n\ninclude::missing.adoc[]\n"),
+    ]);
+    let log = build(&dir);
+    for file in ["src/sub/_a.adoc:1", "src/parts/_b.adoc:3"] {
+        let message = "include file not found: missing.adoc (included in src/sub/one.adoc)";
+        assert_contains(&log, &format!("WARN {file}: {message}"));
+    }
+}
+
+#[test]
+fn encoding_of_includes() {
+    let dir = book(&[
+        ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+        (
+            "src/one.adoc",
+            "= One\n\ninclude::latin.txt[encoding=ISO-8859-1]\n\n\
+             include::windows.txt[encoding=windows-1252]\n\n\
+             include::bom.txt[]\n\ninclude::latin.txt[]\n",
+        ),
+        ("src/bom.txt", "\u{feff}== Heading\n"),
+    ]);
+    fs::write(dir.path().join("src/latin.txt"), b"Gr\xfc\xdfe\n").unwrap();
+    fs::write(dir.path().join("src/windows.txt"), b"5 \x80 \x96 \xfc\n").unwrap();
+    let log = build(&dir);
+    assert_eq!(log.matches("WARN").count(), 1, "{log}");
+    assert_contains(&log, "WARN src/one.adoc:9: ");
+    let html = read(&dir, "book/one.html");
+    assert_contains(&html, "<p>Grüße</p>");
+    assert_contains(&html, "<p>5 € – ü</p>");
+    assert_contains(&html, r#"<h2 id="heading">"#);
+}
+
+#[test]
 fn attributes() {
     let dir = book(&[
         (
