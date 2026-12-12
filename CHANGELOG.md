@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/mcpride/adocbook/compare/v0.4.0...v0.4.1) (2026-12-12)
+
+### Bug Fixes
+
+* includes in included files ([35a02b8](https://github.com/mcpride/adocbook/commit/35a02b84606b5c7808e62ed0f2855670cd1f065b))
+* paths of included files in warnings ([8ffdde7](https://github.com/mcpride/adocbook/commit/8ffdde7000bda0b123e973061fe618673fdc1877))
+
 ## [0.4.0](https://github.com/mcpride/adocbook/compare/v0.3.0...v0.4.0) (2026-12-12)
 
 ### Features
