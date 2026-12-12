@@ -17,10 +17,11 @@ use walkdir::WalkDir;
 /// Calls the closure when a book source file is changed, blocking indefinitely.
 pub fn rebuild_on_change(
     book_dir: &Path,
+    show_drafts: bool,
     update_config: &dyn Fn(&mut MDBook),
     post_build: &dyn Fn(),
 ) {
-    let mut book = crate::book::load(book_dir).unwrap_or_else(|e| {
+    let mut book = crate::book::load(book_dir, show_drafts).unwrap_or_else(|e| {
         error!("failed to load book: {e}");
         std::process::exit(1);
     });
@@ -57,7 +58,7 @@ pub fn rebuild_on_change(
 
         if !paths.is_empty() {
             info!("Files changed: {paths:?}");
-            match crate::book::load(book_dir) {
+            match crate::book::load(book_dir, show_drafts) {
                 Ok(mut b) => {
                     update_config(&mut b);
                     if let Err(e) = b.build() {

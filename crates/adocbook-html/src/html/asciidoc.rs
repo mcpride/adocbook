@@ -10,10 +10,12 @@
 
 use super::HtmlRenderOptions;
 use super::admonitions::select_tag;
+use super::content_collections::Metadata;
 use super::tree::{self, Element, Node};
 use crate::locale::Locale;
 use crate::utils::ToUrlPath;
 use asciidoc_html5::{Document, Options, SafeMode};
+use asciidoc_parser::document::InterpretedValue;
 use asciidoc_parser::warnings::WarningSeverity;
 use ego_tree::{NodeId, NodeRef, Tree};
 use pulldown_cmark::BlockQuoteKind;
@@ -99,17 +101,57 @@ pub(crate) fn is_asciidoc(path: &Path) -> bool {
         .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "adoc" | "asciidoc"))
 }
 
-/// Converts AsciiDoc to a [`Tree`].
+/// Converts AsciiDoc to a [`Tree`], and returns the metadata in its header.
 pub(super) fn build_tree(
     text: &str,
     ctx: &AsciidocContext<'_>,
     options: &HtmlRenderOptions<'_>,
-) -> Tree<Node> {
+) -> (Tree<Node>, Metadata) {
     let adoc_options = adoc_options(ctx, options.locale);
     let document = asciidoc_html5::load_with(text, &adoc_options);
     report_warnings(&document, ctx);
     let html = asciidoc_html5::convert_document_with(&document, &adoc_options);
-    tree::build_from_html(options, &html, |tree| adapt_tree(tree, options.locale))
+    let tree = tree::build_from_html(options, &html, |tree| adapt_tree(tree, options.locale));
+    (tree, metadata(&document))
+}
+
+/// Returns the metadata in the header of a document.
+///
+/// The attributes are those of AsciiDoc, if there is one. The others have the
+/// same prefix as in Antora and Jekyll AsciiDoc.
+fn metadata(document: &Document<'_>) -> Metadata {
+    let text = |name| match document.attribute_value(name) {
+        InterpretedValue::Value(value) if !value.is_empty() => Some(unescape(&value)),
+        _ => None,
+    };
+    Metadata {
+        // It's the heading of the chapter.
+        title: None,
+        date: text("revdate"),
+        // `authors` isn't set if the author is from `book.toml`.
+        author: text("authors").or_else(|| text("author")),
+        description: text("description"),
+        collection: text("page-collection"),
+        tags: text("page-tags").map(|tags| {
+            (tags.split(',').map(str::trim))
+                .filter(|tag| !tag.is_empty())
+                .map(str::to_owned)
+                .collect()
+        }),
+        draft: Some(match document.attribute_value("page-draft") {
+            InterpretedValue::Value(value) => value != "false",
+            InterpretedValue::Set => true,
+            InterpretedValue::Unset => false,
+        }),
+    }
+}
+
+/// Reverts the escaping in the values of attributes.
+fn unescape(value: &str) -> String {
+    value
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 fn adoc_options(ctx: &AsciidocContext<'_>, locale: Locale) -> Options {
@@ -453,7 +495,7 @@ fn has_class(el: &Element, class: &str) -> bool {
     classes(el).any(|c| c == class)
 }
 
-fn text_of(node: NodeRef<'_, Node>) -> String {
+pub(super) fn text_of(node: NodeRef<'_, Node>) -> String {
     node.descendants()
         .filter_map(|n| match n.value() {
             Node::Text(text) => Some(&**text),

@@ -6,9 +6,10 @@
 //! only changes their names. Whatever isn't translated is taken from the
 //! original.
 
-use adocbook_html::{AsciidocConfig, AttributeValue, HtmlHandlebars};
+use crate::auto_chapters;
+use adocbook_html::{AsciidocConfig, AttributeValue, ChapterInfo, HtmlHandlebars};
 use anyhow::{Context, Result, bail};
-use mdbook_core::book::Book;
+use mdbook_core::book::Chapter;
 use mdbook_core::config::Config;
 use mdbook_core::utils::fs;
 use mdbook_driver::MDBook;
@@ -66,11 +67,20 @@ pub fn check(languages: &Languages, config: &Config, book_dir: &Path) -> Result<
 ///
 /// The translations are rendered to directories in the directory of the
 /// original, like `book/de`.
+#[derive(Default)]
 pub struct HtmlRenderer {
     pub asciidoc: AsciidocConfig,
     pub languages: Languages,
     /// `hidden-chapters` in `[output.html]`.
     pub hidden_chapters: Vec<String>,
+    /// The chapters that aren't in `SUMMARY.md`.
+    pub auto_chapters: Vec<Chapter>,
+    /// Whether `auto_chapters` can be drafts.
+    pub show_drafts: bool,
+    /// Whether Markdown chapters can start with front matter.
+    pub front_matter: bool,
+    /// `content-collections` in `[output.html]`.
+    pub content_collections: bool,
 }
 
 impl Renderer for HtmlRenderer {
@@ -87,6 +97,9 @@ impl Renderer for HtmlRenderer {
             .with_asciidoc(self.asciidoc.clone())
             .with_languages(links.collect())
             .with_hidden_chapters(self.hidden_chapters.clone())
+            .with_unlisted_chapters(self.auto_chapter_paths().cloned().collect())
+            .with_front_matter(self.front_matter)
+            .with_content_collections(self.content_collections)
             .render(ctx)?;
 
         for (code, language) in &self.languages {
@@ -109,8 +122,19 @@ impl HtmlRenderer {
         let config = translate_config(&original.config, code, language)?;
         let summary = load_summary(&src_dir, code)?;
         let mut book = MDBook::load_with_config_and_summary(&original.root, config, summary)?;
-        let chapters = translate_chapters(&mut book.book, &src_dir, code)?;
+        for chapter in &self.auto_chapters {
+            book.book.push_item(chapter.clone());
+        }
+        let mut asciidoc = self.asciidoc.clone();
+        asciidoc
+            .attributes
+            .extend(language.asciidoc.attributes.clone());
+        let chapters = self.translate_chapters(&mut book, code, &asciidoc)?;
         translate_search(&mut book.config, &chapters)?;
+        let unlisted_chapters = self
+            .auto_chapter_paths()
+            .map(|path| chapters.get(path).unwrap_or(path).clone())
+            .collect();
 
         // This is like `MDBook::execute_build_process`, but with another
         // destination.
@@ -124,11 +148,6 @@ impl HtmlRenderer {
         ctx.chapter_titles
             .extend(preprocess_ctx.chapter_titles.borrow_mut().drain());
 
-        let mut asciidoc = self.asciidoc.clone();
-        asciidoc
-            .attributes
-            .extend(language.asciidoc.attributes.clone());
-
         let original_code = original.config.book.language.clone().unwrap_or_default();
         let others = self.languages.keys().filter(|other| *other != code);
         let mut links = vec![(original_code, "../".to_owned())];
@@ -138,7 +157,73 @@ impl HtmlRenderer {
             .with_asciidoc(asciidoc)
             .with_languages(links)
             .with_hidden_chapters(self.hidden_chapters.clone())
+            .with_unlisted_chapters(unlisted_chapters)
+            .with_front_matter(self.front_matter)
+            .with_content_collections(self.content_collections)
             .render(&ctx)
+    }
+
+    /// Replaces the chapters by their translations.
+    ///
+    /// Returns the source files of the translated chapters with those of their
+    /// translations.
+    fn translate_chapters(
+        &self,
+        book: &mut MDBook,
+        code: &str,
+        asciidoc: &AsciidocConfig,
+    ) -> Result<BTreeMap<PathBuf, PathBuf>> {
+        let root = &book.root;
+        let src_dir = book.source_dir();
+        let mut translated = BTreeMap::new();
+        let mut missing = Vec::new();
+        let mut translate = |chapter: &mut Chapter| -> Result<()> {
+            let Some(original) = chapter.source_path.clone() else {
+                return Ok(());
+            };
+            let extension = original.extension().unwrap_or_default().to_string_lossy();
+            let translation = original.with_extension(format!("{code}.{extension}"));
+            if !src_dir.join(&translation).exists() {
+                missing.push(original.display().to_string());
+                return Ok(());
+            }
+            let content = auto_chapters::read(&src_dir.join(&translation))?;
+            // The names of the others are in `SUMMARY.md`.
+            if self.auto_chapter_paths().any(|path| *path == original) {
+                let info = ChapterInfo::read(&content, &translation, root, &src_dir, asciidoc)
+                    .with_context(|| format!("Unable to add `{}`", translation.display()))?;
+                if info.draft && !self.show_drafts {
+                    missing.push(original.display().to_string());
+                    return Ok(());
+                }
+                if let Some(title) = info.title {
+                    chapter.name = title;
+                }
+            }
+            chapter.content = content;
+            chapter.source_path = Some(translation.clone());
+            translated.insert(original, translation);
+            Ok(())
+        };
+        let mut result = Ok(());
+        book.book.for_each_chapter_mut(|chapter| {
+            if result.is_ok() {
+                result = translate(chapter);
+            }
+        });
+        result?;
+        if !missing.is_empty() {
+            info!(
+                "Chapters that aren't translated to `{code}`: {}",
+                missing.join(", ")
+            );
+        }
+        Ok(translated)
+    }
+
+    /// Returns the source files of the chapters that aren't in `SUMMARY.md`.
+    fn auto_chapter_paths(&self) -> impl Iterator<Item = &PathBuf> {
+        (self.auto_chapters.iter()).filter_map(|chapter| chapter.source_path.as_ref())
     }
 }
 
@@ -231,49 +316,8 @@ fn for_each_name(summary: &mut Summary, f: &mut dyn FnMut(NameKey, &mut String))
     }
 }
 
-/// Replaces the chapters by their translations.
-///
-/// Returns the source files of the translated chapters and of their
-/// translations.
-fn translate_chapters(
-    book: &mut Book,
-    src_dir: &Path,
-    code: &str,
-) -> Result<Vec<(PathBuf, PathBuf)>> {
-    let mut translated = Vec::new();
-    let mut missing = Vec::new();
-    let mut result = Ok(());
-    book.for_each_chapter_mut(|chapter| {
-        let Some(original) = chapter.source_path.clone() else {
-            return;
-        };
-        let extension = original.extension().unwrap_or_default().to_string_lossy();
-        let translation = original.with_extension(format!("{code}.{extension}"));
-        if !src_dir.join(&translation).exists() {
-            missing.push(original.display().to_string());
-            return;
-        }
-        match fs::read_to_string(src_dir.join(&translation)) {
-            Ok(content) => {
-                chapter.content = content.trim_start_matches('\u{feff}').to_owned();
-                chapter.source_path = Some(translation.clone());
-                translated.push((original, translation));
-            }
-            Err(e) => result = Err(e),
-        }
-    });
-    result?;
-    if !missing.is_empty() {
-        info!(
-            "Chapters that aren't translated to `{code}`: {}",
-            missing.join(", ")
-        );
-    }
-    Ok(translated)
-}
-
 /// Adjusts the search settings of chapters, which refer to their source files.
-fn translate_search(config: &mut Config, chapters: &[(PathBuf, PathBuf)]) -> Result<()> {
+fn translate_search(config: &mut Config, chapters: &BTreeMap<PathBuf, PathBuf>) -> Result<()> {
     let Some(mut search) = config.html_config().and_then(|html| html.search) else {
         return Ok(());
     };

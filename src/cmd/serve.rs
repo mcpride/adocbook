@@ -50,7 +50,9 @@ pub fn make_subcommand() -> Command {
 // Serve command implementation
 pub fn execute(args: &ArgMatches) -> Result<()> {
     let book_dir = get_book_dir(args);
-    let mut book = book::load(&book_dir)?;
+    // This is only a preview, so it also has the drafts.
+    let show_drafts = true;
+    let mut book = book::load(&book_dir, show_drafts)?;
 
     let port = args.get_one::<String>("port").unwrap();
     let hostname = args.get_one::<String>("hostname").unwrap();
@@ -95,9 +97,15 @@ pub fn execute(args: &ArgMatches) -> Result<()> {
     #[cfg(feature = "watch")]
     {
         let watcher = watch::WatcherKind::from_str(args.get_one::<String>("watcher").unwrap());
-        watch::rebuild_on_change(watcher, &book_dir, &update_config, &move || {
-            let _ = tx.send(Message::text("reload"));
-        });
+        watch::rebuild_on_change(
+            watcher,
+            &book_dir,
+            show_drafts,
+            &update_config,
+            &move || {
+                let _ = tx.send(Message::text("reload"));
+            },
+        );
     }
 
     let _ = thread_handle.join();

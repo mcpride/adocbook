@@ -11,14 +11,19 @@
 //! 3. Serialize the tree to HTML in [`serialize()`].
 
 use crate::locale::Locale;
+use anyhow::Result;
+use content_collections::{Metadata, heading, parse_front_matter, take_front_matter};
 use ego_tree::Tree;
-use mdbook_core::book::{Book, Chapter};
+use mdbook_core::book::Chapter;
 use mdbook_core::config::{HtmlConfig, RustEdition};
 use mdbook_markdown::{MarkdownOptions, new_cmark_parser};
+use mdbook_renderer::RenderContext;
 use std::path::{Path, PathBuf};
+use tracing::subscriber::{NoSubscriber, with_default};
 
 mod admonitions;
 mod asciidoc;
+mod content_collections;
 mod hide_lines;
 mod print;
 mod serialize;
@@ -31,6 +36,7 @@ pub use asciidoc::{AsciidocConfig, AttributeValue, IncludeScope};
 pub(crate) use asciidoc::{AsciidocContext, is_asciidoc};
 #[cfg(test)]
 pub(crate) use asciidoc::{CAPTIONS, FOOTNOTE_TITLE};
+pub(crate) use content_collections::render_content_collections;
 pub(crate) use hide_lines::{hide_lines, wrap_rust_main};
 pub(crate) use print::render_print_page;
 pub(crate) use serialize::serialize;
@@ -84,9 +90,6 @@ pub(crate) fn render_markdown(text: &str, options: &HtmlRenderOptions<'_>) -> St
 
 /// Renders markdown to a [`Tree`].
 fn build_tree(text: &str, options: &HtmlRenderOptions<'_>) -> Tree<Node> {
-    if let Some(ctx) = &options.asciidoc {
-        return asciidoc::build_tree(text, ctx, options);
-    }
     let events = new_cmark_parser(text, &options.markdown_options);
     tree::MarkdownTreeBuilder::build(options, events)
 }
@@ -98,40 +101,99 @@ pub(crate) struct ChapterTree<'book> {
     pub(crate) html_path: PathBuf,
     /// The chapter tree.
     pub(crate) tree: Tree<Node>,
+    /// What the chapter says about itself.
+    pub(crate) metadata: Metadata,
 }
 
 /// Creates all of the [`ChapterTree`]s for the book.
+///
+/// `front_matter` is whether Markdown chapters can start with metadata.
 pub(crate) fn build_trees<'book>(
-    book: &'book Book,
+    ctx: &'book RenderContext,
     html_config: &HtmlConfig,
-    edition: Option<RustEdition>,
     asciidoc: &AsciidocConfig,
+    front_matter: bool,
     locale: Locale,
-    root: &Path,
     src_dir: &Path,
 ) -> Vec<ChapterTree<'book>> {
-    book.chapters()
+    ctx.book
+        .chapters()
         .map(|ch| {
             let path = ch.path.as_ref().unwrap();
             let html_path = ch.path.as_ref().unwrap().with_extension("html");
-            let mut options = HtmlRenderOptions::new(path, html_config, edition);
+            let mut options = HtmlRenderOptions::new(path, html_config, ctx.config.rust.edition);
             options.locale = locale;
             let source_path = ch.source_path.as_deref().unwrap_or(path);
             if is_asciidoc(source_path) {
                 options.asciidoc = Some(AsciidocContext {
                     config: asciidoc,
-                    root,
+                    root: &ctx.root,
                     src_dir,
                     source_path,
                 });
             }
-            let tree = build_tree(&ch.content, &options);
+            let (tree, metadata) = match &options.asciidoc {
+                Some(ctx) => asciidoc::build_tree(&ch.content, ctx, &options),
+                None if front_matter => {
+                    let (metadata, content) = take_front_matter(&ch.content, source_path);
+                    (build_tree(content, &options), metadata)
+                }
+                None => (build_tree(&ch.content, &options), Metadata::default()),
+            };
 
             ChapterTree {
                 chapter: ch,
                 html_path,
                 tree,
+                metadata,
             }
         })
         .collect()
+}
+
+/// What a chapter says about itself, for chapters that aren't in `SUMMARY.md`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ChapterInfo {
+    /// The title in the front matter, or the heading.
+    pub title: Option<String>,
+    /// Whether the chapter isn't finished yet.
+    pub draft: bool,
+}
+
+impl ChapterInfo {
+    /// Reads the header or the front matter of a chapter.
+    ///
+    /// `source_path` is relative to `src_dir`, and `root` is the directory of
+    /// the book. Returns an error if the front matter isn't valid, because the
+    /// chapter could be a draft.
+    pub fn read(
+        text: &str,
+        source_path: &Path,
+        root: &Path,
+        src_dir: &Path,
+        asciidoc: &AsciidocConfig,
+    ) -> Result<ChapterInfo> {
+        let html_config = HtmlConfig::default();
+        let options = HtmlRenderOptions::new(source_path, &html_config, None);
+        // The warnings are reported when the chapter is rendered.
+        let (tree, metadata) = with_default(NoSubscriber::new(), || {
+            if is_asciidoc(source_path) {
+                let ctx = AsciidocContext {
+                    config: asciidoc,
+                    root,
+                    src_dir,
+                    source_path,
+                };
+                Ok(asciidoc::build_tree(text, &ctx, &options))
+            } else {
+                parse_front_matter(text)
+                    .map(|(metadata, text)| (build_tree(text, &options), metadata))
+            }
+        })?;
+        Ok(ChapterInfo {
+            title: metadata.title.or_else(|| heading(&tree)),
+            draft: metadata.draft.unwrap_or_default(),
+        })
+    }
 }

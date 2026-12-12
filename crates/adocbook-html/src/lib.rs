@@ -8,5 +8,5 @@ mod locale;
 pub mod theme;
 pub(crate) mod utils;
 
-pub use html::{AsciidocConfig, AttributeValue, IncludeScope};
-pub use html_handlebars::HtmlHandlebars;
+pub use html::{AsciidocConfig, AttributeValue, ChapterInfo, IncludeScope};
+pub use html_handlebars::{HtmlHandlebars, chapter_patterns};

@@ -30,6 +30,7 @@ anyhow = "1.0.103"
 asciidoc-html5 = "0.2.3"
 asciidoc-parser = "0.31.2"
 axum = "0.8.9"
+chrono = { version = "0.4.46", default-features = false, features = ["serde"] }
 clap = { version = "4.6.1", features = ["cargo", "wrap_help"] }
 clap_complete = "4.6.6"
 ego-tree = "0.11.0"
@@ -63,6 +64,7 @@ tower-http = "0.7.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 walkdir = "2.5.0"
+yaml_serde = "0.10.7"
 
 # Off for now, because it would not apply to the packages on crates.io:
 #
@@ -100,13 +102,13 @@ serde.workspace = true
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+walkdir.workspace = true
 
 # Watch feature
 ignore = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
 notify-debouncer-mini = { workspace = true, optional = true }
 pathdiff = { workspace = true, optional = true }
-walkdir = { workspace = true, optional = true }
 
 # Serve feature
 axum = { workspace = true, features = ["ws"], optional = true }
@@ -115,11 +117,12 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread"], optional =
 tower-http = { workspace = true, features = ["fs", "trace"], optional = true }
 
 [dev-dependencies]
+serde_json.workspace = true
 tempfile.workspace = true
 
 [features]
 default = ["watch", "serve", "search"]
-watch = ["dep:notify", "dep:notify-debouncer-mini", "dep:ignore", "dep:pathdiff", "dep:walkdir"]
+watch = ["dep:notify", "dep:notify-debouncer-mini", "dep:ignore", "dep:pathdiff"]
 serve = ["dep:futures-util", "dep:tokio", "dep:axum", "dep:tower-http"]
 search = ["adocbook-html/search"]
 
