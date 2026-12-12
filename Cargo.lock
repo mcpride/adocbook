@@ -21,6 +21,7 @@ dependencies = [
  "notify-debouncer-mini",
  "opener",
  "pathdiff",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tempfile",

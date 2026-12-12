@@ -48,6 +48,7 @@ German. Its source is in [`example/`](example/).
   [below](#chapters-outside-the-navigation).
 - Chapters can have a date, tags and other metadata, for example for a blog, see
   [below](#content-collections).
+- adocBook can write a sitemap for search engines, see [below](#sitemap).
 - If your book has its own `theme/index.hbs`, add this line to its `<head>`:
 
   ```html
@@ -282,6 +283,36 @@ The format is that of
 [mdbook-content-collections](https://github.com/saylesss88/mdbook-content-collections),
 with `url` in addition. If you used that preprocessor, remove it from `book.toml`
 and delete `src/content-collections.json`.
+
+## Sitemap
+
+adocBook can write a [sitemap](https://www.sitemaps.org/), a list of all pages that
+helps search engines to find them. Set `sitemap` to the address that you publish the
+book at:
+
+```toml
+[output.html]
+sitemap = "https://example.com/book/"
+```
+
+The list is in `sitemap.xml` in the directory of the book.
+
+- It has the pages in all [languages](#books-in-several-languages), with links
+  between the translations. Pages that aren't translated yet are only listed in the
+  original language.
+- The date of a page is `:revdate:` in the header of an AsciiDoc chapter, or `date` in
+  the [front matter](#content-collections) of a Markdown chapter. It has to be like
+  `2026-12-31`. Pages without a date are listed without one.
+- The first chapter is listed with the address of the book, because it's the start
+  page.
+- [Hidden chapters](#chapters-outside-the-navigation) are listed, drafts aren't.
+
+To tell search engines about the sitemap, add this line to the `robots.txt` at the
+root of your site. If that's where the book is, create the file in `src/`:
+
+```
+Sitemap: https://example.com/book/sitemap.xml
+```
 
 ## How it's built
 
