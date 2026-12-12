@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/mcpride/adocbook/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+### Features
+
+* chapters that aren't in SUMMARY.md ([25ae110](https://github.com/mcpride/adocbook/commit/25ae110f52fd7c40be89f722388f83406f1e4649))
+* content collections ([1c43be0](https://github.com/mcpride/adocbook/commit/1c43be0beb5eec5a66cf15c462ef149f902e5041))
+
 ## [0.3.0](https://github.com/mcpride/adocbook/compare/v0.2.1...v0.3.0) (2026-12-12)
 
 ### Features
