@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0](https://github.com/mcpride/adocbook/compare/v0.4.1...v0.5.0) (2026-12-12)
+
+### Features
+
+* sitemap ([5a2aac5](https://github.com/mcpride/adocbook/commit/5a2aac54d7592a417513025e7aa2c435a24ff879))
+
 ## [0.4.1](https://github.com/mcpride/adocbook/compare/v0.4.0...v0.4.1) (2026-12-12)
 
 ### Bug Fixes
