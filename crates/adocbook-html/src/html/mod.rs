@@ -25,6 +25,7 @@ mod admonitions;
 mod asciidoc;
 mod content_collections;
 mod hide_lines;
+mod includes;
 mod print;
 mod serialize;
 #[cfg(test)]

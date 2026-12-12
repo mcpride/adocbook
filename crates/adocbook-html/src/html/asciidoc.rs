@@ -11,6 +11,7 @@
 use super::HtmlRenderOptions;
 use super::admonitions::select_tag;
 use super::content_collections::Metadata;
+use super::includes::IncludeHandler;
 use super::tree::{self, Element, Node};
 use crate::locale::Locale;
 use crate::utils::ToUrlPath;
@@ -21,7 +22,7 @@ use ego_tree::{NodeId, NodeRef, Tree};
 use pulldown_cmark::BlockQuoteKind;
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tracing::warn;
 
 /// The `[asciidoc]` table in `book.toml`.
@@ -94,6 +95,15 @@ pub(crate) struct AsciidocContext<'a> {
     pub(crate) source_path: &'a Path,
 }
 
+impl AsciidocContext<'_> {
+    /// Returns the directory of the chapter's source file.
+    fn chapter_dir(&self) -> PathBuf {
+        let mut path = canonical(&self.src_dir.join(self.source_path));
+        path.pop();
+        path
+    }
+}
+
 /// Returns whether a file is AsciiDoc, according to its extension.
 pub(crate) fn is_asciidoc(path: &Path) -> bool {
     path.extension()
@@ -163,6 +173,11 @@ fn adoc_options(ctx: &AsciidocContext<'_>, locale: Locale) -> Options {
     let mut options = Options::new()
         .safe_mode(safe_mode)
         .base_dir(ctx.root)
+        .include_file_handler(IncludeHandler {
+            root: canonical(ctx.root),
+            chapter_dir: ctx.chapter_dir(),
+            any_file: ctx.config.safe_mode == IncludeScope::Unsafe,
+        })
         .input_file(ctx.src_dir.join(ctx.source_path))
         // mdBook expects the chapter's title as an `h1`.
         .set("showtitle")
@@ -220,10 +235,12 @@ fn report_warnings(document: &Document<'_>, ctx: &AsciidocContext<'_>) {
     }
 }
 
+fn canonical(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_owned())
+}
+
 /// Shortens a path for messages.
 fn relative_to_root(path: &Path, root: &Path) -> String {
-    // The converter reports canonical paths.
-    let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
     let path = canonical(path);
     path.strip_prefix(canonical(root))
         .unwrap_or(&path)
