@@ -1,5 +1,5 @@
 use super::static_files::StaticFiles;
-use crate::html::{ChapterTree, Node};
+use crate::html::{ChapterTree, Node, is_diagram};
 use crate::theme::searcher;
 use crate::utils::ToUrlPath;
 use anyhow::{Result, bail};
@@ -143,8 +143,8 @@ fn index_chapter(
                         }
                         section_id = Some(heading_id);
                         in_heading = true;
-                    } else if matches!(el.name(), "script" | "style") {
-                        // Skip this node.
+                    } else if matches!(el.name(), "script" | "style") || is_diagram(el) {
+                        // Skip this node. The source of a diagram isn't text.
                         while let Some(edge) = traverse.next() {
                             if let Edge::Close(close) = edge
                                 && close == node

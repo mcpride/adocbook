@@ -23,15 +23,18 @@ handlebars.workspace = true
 hex.workspace = true
 html5ever.workspace = true
 indexmap.workspace = true
+lini = { workspace = true, optional = true }
 mdbook-core.workspace = true
 mdbook-markdown.workspace = true
 mdbook-renderer.workspace = true
+plantuml-core = { workspace = true, optional = true }
 pulldown-cmark.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tracing.workspace = true
+ureq = { workspace = true, optional = true }
 yaml_serde.workspace = true
 
 [dev-dependencies]
@@ -43,3 +46,6 @@ workspace = true
 
 [features]
 search = ["dep:elasticlunr-rs"]
+plantuml = ["dep:plantuml-core"]
+lini = ["dep:lini"]
+kroki = ["dep:ureq"]

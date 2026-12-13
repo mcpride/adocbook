@@ -15,6 +15,7 @@ use crate::utils::ToUrlPath;
 use anyhow::Result;
 use chrono::NaiveDate;
 use content_collections::{Metadata, heading, parse_date, parse_front_matter, take_front_matter};
+use diagrams::{DiagramContext, Includes};
 use ego_tree::Tree;
 use mdbook_core::book::Chapter;
 use mdbook_core::config::{HtmlConfig, RustEdition};
@@ -26,6 +27,7 @@ use tracing::subscriber::{NoSubscriber, with_default};
 mod admonitions;
 mod asciidoc;
 mod content_collections;
+mod diagrams;
 mod hide_lines;
 mod includes;
 mod print;
@@ -35,11 +37,15 @@ mod tests;
 mod tokenizer;
 mod tree;
 
+use asciidoc::canonical;
 pub use asciidoc::{AsciidocConfig, AttributeValue, IncludeScope};
 pub(crate) use asciidoc::{AsciidocContext, is_asciidoc};
 #[cfg(test)]
 pub(crate) use asciidoc::{CAPTIONS, FOOTNOTE_TITLE};
 pub(crate) use content_collections::render_content_collections;
+#[cfg(feature = "search")]
+pub(crate) use diagrams::is_diagram;
+pub use diagrams::{DiagramRenderer, DiagramSetting, DiagramsConfig};
 pub(crate) use hide_lines::{hide_lines, wrap_rust_main};
 pub(crate) use print::render_print_page;
 pub(crate) use serialize::serialize;
@@ -106,6 +112,10 @@ pub(crate) struct ChapterTree<'book> {
     pub(crate) tree: Tree<Node>,
     /// What the chapter says about itself.
     pub(crate) metadata: Metadata,
+    /// Whether the chapter has diagrams, which need their stylesheet.
+    pub(crate) has_diagrams: bool,
+    /// Whether the chapter has diagrams for the browser, which need Pele.
+    pub(crate) has_mermaid: bool,
 }
 
 /// Creates all of the [`ChapterTree`]s for the book.
@@ -116,6 +126,7 @@ pub(crate) fn build_trees<'book>(
     html_config: &HtmlConfig,
     asciidoc: &AsciidocConfig,
     front_matter: bool,
+    diagrams: &DiagramsConfig,
     locale: Locale,
     src_dir: &Path,
 ) -> Vec<ChapterTree<'book>> {
@@ -130,12 +141,13 @@ pub(crate) fn build_trees<'book>(
             if is_asciidoc(source_path) {
                 options.asciidoc = Some(AsciidocContext {
                     config: asciidoc,
+                    diagrams,
                     root: &ctx.root,
                     src_dir,
                     source_path,
                 });
             }
-            let (tree, metadata) = match &options.asciidoc {
+            let (mut tree, metadata) = match &options.asciidoc {
                 Some(ctx) => asciidoc::build_tree(&ch.content, ctx, &options),
                 None if front_matter => {
                     let (metadata, content) = take_front_matter(&ch.content, source_path);
@@ -143,12 +155,26 @@ pub(crate) fn build_trees<'book>(
                 }
                 None => (build_tree(&ch.content, &options), Metadata::default()),
             };
+            let mut chapter_dir = canonical(&src_dir.join(source_path));
+            chapter_dir.pop();
+            let diagram_ctx = DiagramContext {
+                config: diagrams,
+                source_path,
+                includes: Includes {
+                    root: canonical(&ctx.root),
+                    chapter_dir,
+                    scope: asciidoc.safe_mode,
+                },
+            };
+            let found = diagrams::convert_code_blocks(&mut tree, &diagram_ctx);
 
             ChapterTree {
                 chapter: ch,
                 html_path,
                 tree,
                 metadata,
+                has_diagrams: found.any,
+                has_mermaid: found.browser,
             }
         })
         .collect()
@@ -214,6 +240,7 @@ impl ChapterInfo {
             if is_asciidoc(source_path) {
                 let ctx = AsciidocContext {
                     config: asciidoc,
+                    diagrams: &DiagramsConfig::default(),
                     root,
                     src_dir,
                     source_path,
