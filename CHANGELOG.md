@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/mcpride/adocbook/compare/v0.5.0...v0.6.0) (2026-12-13)
+
+### Features
+
+* mermaid diagrams ([7c4fbb3](https://github.com/mcpride/adocbook/commit/7c4fbb337e5ae124867d7aac30d91e2013e73d4f))
+* plantuml, lini and kroki diagrams ([94eabaf](https://github.com/mcpride/adocbook/commit/94eabafae0a1cb8fcf1ba86565a2fc04b4fcb2ba))
+
 ## [0.5.0](https://github.com/mcpride/adocbook/compare/v0.4.1...v0.5.0) (2026-12-12)
 
 ### Features
