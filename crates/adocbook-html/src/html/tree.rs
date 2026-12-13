@@ -120,6 +120,12 @@ impl Element {
         let name = attr_qual_name!(name);
         self.attrs.insert(name, value);
     }
+
+    /// Removes an attribute.
+    pub(crate) fn remove_attr(&mut self, name: &str) {
+        let name = attr_qual_name!(name);
+        self.attrs.shift_remove(&name);
+    }
 }
 
 /// A map of attributes on an [`Element`].

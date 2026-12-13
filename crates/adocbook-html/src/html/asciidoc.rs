@@ -12,6 +12,7 @@ use super::HtmlRenderOptions;
 use super::admonitions::select_tag;
 use super::content_collections::Metadata;
 use super::includes::IncludeHandler;
+use super::mermaid;
 use super::tree::{self, Element, Node};
 use crate::locale::Locale;
 use crate::utils::ToUrlPath;
@@ -120,8 +121,17 @@ pub(super) fn build_tree(
     let adoc_options = adoc_options(ctx, options.locale);
     let document = asciidoc_html5::load_with(text, &adoc_options);
     report_warnings(&document, ctx);
+    // Lines are only added when there are diagrams, because they are removed
+    // again.
+    let diagram_lines = mermaid::asciidoc_diagram_lines(&document);
+    let adoc_options = adoc_options.source_locations(!diagram_lines.is_empty());
     let html = asciidoc_html5::convert_document_with(&document, &adoc_options);
-    let tree = tree::build_from_html(options, &html, |tree| adapt_tree(tree, options.locale));
+    let tree = tree::build_from_html(options, &html, |tree| {
+        if !diagram_lines.is_empty() {
+            mermaid::mark_asciidoc_diagrams(tree, &diagram_lines);
+        }
+        adapt_tree(tree, options.locale);
+    });
     (tree, metadata(&document))
 }
 
@@ -486,7 +496,7 @@ fn is_block_element(name: &str) -> bool {
     )
 }
 
-fn new_element(tree: &mut Tree<Node>, name: &str, class: &str) -> NodeId {
+pub(super) fn new_element(tree: &mut Tree<Node>, name: &str, class: &str) -> NodeId {
     let mut el = Element::new(name);
     if !class.is_empty() {
         el.insert_attr("class", class.into());
@@ -494,7 +504,7 @@ fn new_element(tree: &mut Tree<Node>, name: &str, class: &str) -> NodeId {
     tree.orphan(Node::Element(el)).id()
 }
 
-fn find_all(tree: &Tree<Node>, filter: impl Fn(&Element) -> bool) -> Vec<NodeId> {
+pub(super) fn find_all(tree: &Tree<Node>, filter: impl Fn(&Element) -> bool) -> Vec<NodeId> {
     tree.root()
         .descendants()
         .filter(|node| is_element(*node, &filter))
@@ -502,7 +512,7 @@ fn find_all(tree: &Tree<Node>, filter: impl Fn(&Element) -> bool) -> Vec<NodeId>
         .collect()
 }
 
-fn is_element(node: NodeRef<'_, Node>, filter: impl Fn(&Element) -> bool) -> bool {
+pub(super) fn is_element(node: NodeRef<'_, Node>, filter: impl Fn(&Element) -> bool) -> bool {
     node.value().as_element().is_some_and(filter)
 }
 
@@ -510,7 +520,7 @@ fn classes(el: &Element) -> impl Iterator<Item = &str> {
     el.attr("class").unwrap_or_default().split_whitespace()
 }
 
-fn has_class(el: &Element, class: &str) -> bool {
+pub(super) fn has_class(el: &Element, class: &str) -> bool {
     classes(el).any(|c| c == class)
 }
 

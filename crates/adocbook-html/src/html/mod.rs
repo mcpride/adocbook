@@ -28,6 +28,7 @@ mod asciidoc;
 mod content_collections;
 mod hide_lines;
 mod includes;
+mod mermaid;
 mod print;
 mod serialize;
 #[cfg(test)]
@@ -41,6 +42,7 @@ pub(crate) use asciidoc::{AsciidocContext, is_asciidoc};
 pub(crate) use asciidoc::{CAPTIONS, FOOTNOTE_TITLE};
 pub(crate) use content_collections::render_content_collections;
 pub(crate) use hide_lines::{hide_lines, wrap_rust_main};
+pub(crate) use mermaid::is_diagram;
 pub(crate) use print::render_print_page;
 pub(crate) use serialize::serialize;
 pub(crate) use tree::{Element, Node};
@@ -106,16 +108,20 @@ pub(crate) struct ChapterTree<'book> {
     pub(crate) tree: Tree<Node>,
     /// What the chapter says about itself.
     pub(crate) metadata: Metadata,
+    /// Whether the chapter has Mermaid diagrams, which need Pele.
+    pub(crate) has_mermaid: bool,
 }
 
 /// Creates all of the [`ChapterTree`]s for the book.
 ///
-/// `front_matter` is whether Markdown chapters can start with metadata.
+/// `front_matter` is whether Markdown chapters can start with metadata, and
+/// `diagrams` whether code blocks in the language `mermaid` become diagrams.
 pub(crate) fn build_trees<'book>(
     ctx: &'book RenderContext,
     html_config: &HtmlConfig,
     asciidoc: &AsciidocConfig,
     front_matter: bool,
+    diagrams: bool,
     locale: Locale,
     src_dir: &Path,
 ) -> Vec<ChapterTree<'book>> {
@@ -135,7 +141,7 @@ pub(crate) fn build_trees<'book>(
                     source_path,
                 });
             }
-            let (tree, metadata) = match &options.asciidoc {
+            let (mut tree, metadata) = match &options.asciidoc {
                 Some(ctx) => asciidoc::build_tree(&ch.content, ctx, &options),
                 None if front_matter => {
                     let (metadata, content) = take_front_matter(&ch.content, source_path);
@@ -143,12 +149,14 @@ pub(crate) fn build_trees<'book>(
                 }
                 None => (build_tree(&ch.content, &options), Metadata::default()),
             };
+            let has_mermaid = diagrams && mermaid::convert_code_blocks(&mut tree);
 
             ChapterTree {
                 chapter: ch,
                 html_path,
                 tree,
                 metadata,
+                has_mermaid,
             }
         })
         .collect()

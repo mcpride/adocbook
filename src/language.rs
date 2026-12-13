@@ -84,6 +84,9 @@ pub struct HtmlRenderer {
     pub content_collections: bool,
     /// `sitemap` in `[output.html]`.
     pub sitemap: Option<BaseUrl>,
+    /// `mermaid` in `[output.html]`, whether there are Mermaid diagrams. They
+    /// are on by default.
+    pub mermaid: Option<bool>,
 }
 
 impl Renderer for HtmlRenderer {
@@ -103,6 +106,7 @@ impl Renderer for HtmlRenderer {
             .with_unlisted_chapters(self.auto_chapter_paths().cloned().collect())
             .with_front_matter(self.front_matter)
             .with_content_collections(self.content_collections)
+            .with_mermaid(self.mermaid.unwrap_or(true))
             .render_pages(ctx)?;
 
         let mut translations = Vec::new();
@@ -180,6 +184,7 @@ impl HtmlRenderer {
             .with_unlisted_chapters(unlisted_chapters)
             .with_front_matter(self.front_matter)
             .with_content_collections(self.content_collections)
+            .with_mermaid(self.mermaid.unwrap_or(true))
             .render_pages(&ctx)
     }
 

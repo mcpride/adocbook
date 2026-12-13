@@ -154,6 +154,106 @@ fn search_index(dir: &TempDir, path: &str) -> String {
     fs::read_to_string(index).unwrap()
 }
 
+/// Returns whether the book has a file that starts with `prefix`, like
+/// `pele-0b0a46c5.js`.
+fn has_file(dir: &TempDir, prefix: &str) -> bool {
+    fs::read_dir(dir.path().join("book"))
+        .unwrap()
+        .any(|entry| (entry.unwrap().file_name().to_str().unwrap()).starts_with(prefix))
+}
+
+#[test]
+fn mermaid_diagrams() {
+    let dir = book(&[
+        (
+            "src/SUMMARY.md",
+            "- [Md](md.md)\n- [Adoc](adoc.adoc)\n- [None](none.adoc)\n",
+        ),
+        (
+            "src/md.md",
+            "# Md\n\n```mermaid\ngraph LR\n  A --> B[<b>&</b>]\n```\n",
+        ),
+        (
+            "src/adoc.adoc",
+            "= Adoc\n\n[source,mermaid]\n----\ngraph LR\n  C --> D\n----\n\n\
+             .Title\n[mermaid]\n----\ngraph TD\n  E --> F\n----\n\n\
+             [mermaid,format=svg]\n....\npie\n  \"G\" : 1\n....\n\n\
+             |===\na|\n[mermaid]\n----\ngraph TD; H --> I\n----\n|===\n\n\
+             ----\nplain\n----\n",
+        ),
+        (
+            "src/none.adoc",
+            "= None\n\n[source,rust]\n----\nfn main() {}\n----\n",
+        ),
+    ]);
+    build(&dir);
+    let md = read(&dir, "book/md.html");
+    assert_contains(
+        &md,
+        "<pre class=\"mermaid\">graph LR\n  A --&gt; B[&lt;b&gt;&amp;&lt;/b&gt;]\n</pre>",
+    );
+    assert_contains(&md, "<script src=\"pele-");
+
+    let adoc = read(&dir, "book/adoc.html");
+    assert_contains(&adoc, "<pre class=\"mermaid\">graph LR\n  C --&gt; D</pre>");
+    assert_contains(&adoc, "<div class=\"title\">Title</div>");
+    assert_contains(&adoc, "<pre class=\"mermaid\">graph TD\n  E --&gt; F</pre>");
+    assert_contains(&adoc, "<pre class=\"mermaid\">pie\n  \"G\" : 1</pre>");
+    assert_contains(&adoc, "<pre class=\"mermaid\">graph TD; H --&gt; I</pre>");
+    assert_contains(&adoc, "<pre><code>plain</code></pre>");
+    assert!(!adoc.contains("data-source-line"));
+    assert!(!adoc.contains("language-mermaid"));
+
+    // Pele is only loaded where it's needed.
+    let none = read(&dir, "book/none.html");
+    assert!(!none.contains("pele"));
+    assert!(!none.contains("mermaid"));
+    assert_contains(&read(&dir, "book/print.html"), "<script src=\"pele-");
+    assert!(has_file(&dir, "pele-"));
+    assert!(has_file(&dir, "mermaid-"));
+
+    // Without diagrams, Pele isn't in the book.
+    let dir = book(&[
+        ("src/SUMMARY.md", "- [None](none.adoc)\n"),
+        ("src/none.adoc", "= None\n"),
+    ]);
+    build(&dir);
+    assert!(!has_file(&dir, "pele-"));
+}
+
+#[test]
+#[cfg(feature = "search")]
+fn mermaid_diagrams_are_not_searched() {
+    let dir = book(&[
+        ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+        (
+            "src/one.adoc",
+            "= One\n\nfindme\n\n[mermaid]\n----\ngraph LR\n  Hidden --> X\n----\n",
+        ),
+    ]);
+    build(&dir);
+    let index = search_index(&dir, "book");
+    assert_contains(&index, "findme");
+    assert!(!index.contains("hidden"), "{index}");
+}
+
+#[test]
+fn mermaid_can_be_turned_off() {
+    let dir = book(&[
+        ("book.toml", "[output.html]\nmermaid = false\n"),
+        ("src/SUMMARY.md", "- [Md](md.md)\n"),
+        (
+            "src/md.md",
+            "# Md\n\n```mermaid\ngraph LR\n  A --> B\n```\n",
+        ),
+    ]);
+    build(&dir);
+    let md = read(&dir, "book/md.html");
+    assert_contains(&md, "<code class=\"language-mermaid\">");
+    assert!(!md.contains("pele"));
+    assert!(!has_file(&dir, "pele-"));
+}
+
 #[test]
 fn includes() {
     let dir = book(&[

@@ -76,6 +76,7 @@ fn entry<'a>(chapter_tree: &'a ChapterTree<'_>) -> Entry<'a> {
         html_path,
         tree,
         metadata,
+        ..
     } = chapter_tree;
     let path = chapter.path.as_deref().unwrap_or(html_path);
     let date = metadata.date.as_deref().and_then(|text| {

@@ -40,6 +40,18 @@ include::../../code/hello.de.rs[tag=main]
 Listing ohne Sprache
 ----
 
+[#diagrams]
+== Diagramme
+
+.Ein Mermaid-Diagramm
+[mermaid]
+----
+flowchart LR
+  A[AsciiDoc] --> C{adocBook}
+  B[Markdown] --> C
+  C --> D[HTML]
+----
+
 == Weitere Blöcke
 
 .Seitenleiste

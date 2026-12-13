@@ -62,6 +62,7 @@ fn load_config(path: &Path) -> Result<(Config, HtmlRenderer, Vec<String>)> {
         take_html_setting(&mut table, "content-collections").with_context(invalid_config)?;
     let sitemap: Option<BaseUrl> =
         take_html_setting(&mut table, "sitemap").with_context(invalid_config)?;
+    let mermaid = take_html_setting(&mut table, "mermaid").with_context(invalid_config)?;
     let renderer = HtmlRenderer {
         asciidoc: take_table(&mut table, "asciidoc").with_context(invalid_config)?,
         languages: take_table(&mut table, "language").with_context(invalid_config)?,
@@ -70,6 +71,7 @@ fn load_config(path: &Path) -> Result<(Config, HtmlRenderer, Vec<String>)> {
         front_matter: content_collections || sitemap.is_some() || !auto_chapters.is_empty(),
         content_collections,
         sitemap,
+        mermaid,
         ..Default::default()
     };
     let config = table.try_into().with_context(invalid_config)?;

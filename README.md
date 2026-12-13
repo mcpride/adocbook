@@ -49,10 +49,23 @@ German. Its source is in [`example/`](example/).
 - Chapters can have a date, tags and other metadata, for example for a blog, see
   [below](#content-collections).
 - adocBook can write a sitemap for search engines, see [below](#sitemap).
+- Mermaid diagrams work without a preprocessor, also in AsciiDoc, see
+  [below](#mermaid-diagrams).
 - If your book has its own `theme/index.hbs`, add this line to its `<head>`:
 
   ```html
   <link rel="stylesheet" href="{{ resource "css/asciidoc.css" }}">
+  ```
+
+  And for [Mermaid diagrams](#mermaid-diagrams), add these lines, the first to its
+  `<head>` and the others after `book.js`:
+
+  ```html
+  {{#if mermaid}}<link rel="stylesheet" href="{{ resource "css/mermaid.css" }}">{{/if}}
+  {{#if mermaid}}
+  <script src="{{ resource "pele.js" }}"></script>
+  <script src="{{ resource "mermaid.js" }}"></script>
+  {{/if}}
   ```
 
 ## AsciiDoc settings
@@ -314,6 +327,48 @@ root of your site. If that's where the book is, create the file in `src/`:
 Sitemap: https://example.com/book/sitemap.xml
 ```
 
+## Mermaid diagrams
+
+Code blocks in the language `mermaid` are shown as
+[Mermaid](https://mermaid.js.org/) diagrams:
+
+````markdown
+```mermaid
+flowchart LR
+  A[Markdown] --> B[Diagram]
+```
+````
+
+In AsciiDoc, use `[source,mermaid]`, or `[mermaid]` like in
+[Asciidoctor Diagram](https://docs.asciidoctor.org/diagram-extension/latest/), with
+a listing (`----`) or literal (`....`) block. A title like `.Flow` is shown above the
+diagram. Paragraphs with `[mermaid]` stay text, because AsciiDoc changes their
+characters, like `->` to an arrow.
+
+```asciidoc
+.Flow
+[mermaid]
+----
+flowchart LR
+  A[AsciiDoc] --> B[Diagram]
+----
+```
+
+- The diagrams are drawn in the browser by [Pele](https://github.com/obsidianmd/pele),
+  which supports the diagram types of Mermaid 12.1. It's part of adocBook, so the book
+  works offline. Only pages with diagrams load it.
+- The colors are those of the current theme.
+- The source of a diagram isn't searched.
+- Without JavaScript, the source is shown as code.
+
+To show Mermaid code instead of diagrams, for example because you use a preprocessor
+like `mdbook-mermaid`, turn diagrams off:
+
+```toml
+[output.html]
+mermaid = false
+```
+
 ## How it's built
 
 - `src/` is mdBook's command line. `src/book.rs` loads the book and plugs in
@@ -343,4 +398,5 @@ version from the commit messages, which follow
 
 ## License
 
-[MPL-2.0](LICENSE), like mdBook.
+[MPL-2.0](LICENSE), like mdBook. Pele, in `crates/adocbook-html/front-end/mermaid/`,
+is under the [MIT License](crates/adocbook-html/front-end/mermaid/PELE-LICENSE.txt).

@@ -40,6 +40,18 @@ include::../../code/hello.rs[tag=main]
 A listing without a language
 ----
 
+[#diagrams]
+== Diagrams
+
+.A Mermaid diagram
+[mermaid]
+----
+flowchart LR
+  A[AsciiDoc] --> C{adocBook}
+  B[Markdown] --> C
+  C --> D[HTML]
+----
+
 == More blocks
 
 .Sidebar

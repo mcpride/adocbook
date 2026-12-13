@@ -1,7 +1,7 @@
 //! Support for writing static files.
 
 use super::helpers::resources::ResourceHelper;
-use crate::theme::{self, Theme, playground_editor};
+use crate::theme::{self, Theme, mermaid, playground_editor};
 use anyhow::{Context, Result};
 use mdbook_core::config::HtmlConfig;
 use mdbook_core::static_regex;
@@ -130,6 +130,14 @@ impl StaticFiles {
         }
 
         Ok(this)
+    }
+
+    /// Adds the files for Mermaid diagrams, which are only needed if a page
+    /// has one.
+    pub(super) fn add_mermaid(&mut self) {
+        self.add_builtin("pele.js", mermaid::PELE_JS);
+        self.add_builtin("mermaid.js", mermaid::JS);
+        self.add_builtin("css/mermaid.css", mermaid::CSS);
     }
 
     pub(super) fn add_builtin(&mut self, filename: &str, data: &[u8]) {
