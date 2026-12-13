@@ -21,7 +21,7 @@ license = "MPL-2.0"
 homepage = "https://mcpride.github.io/adocbook/"
 repository = "https://github.com/mcpride/adocbook"
 keywords = ["asciidoc", "book", "documentation", "markdown", "mdbook"]
-rust-version = "1.88.0"
+rust-version = "1.89.0"
 
 # The versions follow mdBook 0.5.4, the version that this is based on.
 [workspace.dependencies]
@@ -43,6 +43,7 @@ hex = "0.4.3"
 html5ever = "0.39.0"
 ignore = "0.4.26"
 indexmap = "2.14.0"
+lini = "1.2.0"
 mdbook-core = "0.5.4"
 mdbook-driver = "0.5.4"
 mdbook-markdown = "0.5.4"
@@ -53,6 +54,8 @@ notify-debouncer-mini = "0.7.0"
 opener = "0.8.5"
 pathdiff = "0.2.3"
 percent-encoding = "2.3.2"
+# Pinned, because the API is unstable before 1.0.
+plantuml-core = "=0.6.0"
 pulldown-cmark = { version = "0.13.4", default-features = false, features = ["html"] }
 regex = "1.12.4"
 serde = { version = "1.0.228", features = ["derive"] }
@@ -64,6 +67,7 @@ toml = "1.1.2"
 tower-http = "0.7.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+ureq = "3.6.0"
 walkdir = "2.5.0"
 yaml_serde = "0.10.7"
 
@@ -123,10 +127,15 @@ serde_json.workspace = true
 tempfile.workspace = true
 
 [features]
-default = ["watch", "serve", "search"]
+default = ["watch", "serve", "search", "plantuml", "lini", "kroki"]
 watch = ["dep:notify", "dep:notify-debouncer-mini", "dep:ignore", "dep:pathdiff"]
 serve = ["dep:futures-util", "dep:tokio", "dep:axum", "dep:tower-http"]
 search = ["adocbook-html/search"]
+# Diagrams that are rendered when the book is built
+plantuml = ["adocbook-html/plantuml"]
+lini = ["adocbook-html/lini"]
+# Diagrams that are rendered by a Kroki server
+kroki = ["adocbook-html/kroki"]
 
 [[bin]]
 doc = false

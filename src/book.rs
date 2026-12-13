@@ -3,6 +3,7 @@
 use crate::auto_chapters;
 use crate::language::{self, HtmlRenderer};
 use crate::sitemap::BaseUrl;
+use adocbook_html::DiagramsConfig;
 use anyhow::{Context, Result};
 use mdbook_core::config::Config;
 use mdbook_core::utils::fs;
@@ -62,7 +63,9 @@ fn load_config(path: &Path) -> Result<(Config, HtmlRenderer, Vec<String>)> {
         take_html_setting(&mut table, "content-collections").with_context(invalid_config)?;
     let sitemap: Option<BaseUrl> =
         take_html_setting(&mut table, "sitemap").with_context(invalid_config)?;
-    let mermaid = take_html_setting(&mut table, "mermaid").with_context(invalid_config)?;
+    let diagrams: DiagramsConfig =
+        take_html_setting(&mut table, "diagrams").with_context(invalid_config)?;
+    diagrams.check().with_context(invalid_config)?;
     let renderer = HtmlRenderer {
         asciidoc: take_table(&mut table, "asciidoc").with_context(invalid_config)?,
         languages: take_table(&mut table, "language").with_context(invalid_config)?,
@@ -71,7 +74,7 @@ fn load_config(path: &Path) -> Result<(Config, HtmlRenderer, Vec<String>)> {
         front_matter: content_collections || sitemap.is_some() || !auto_chapters.is_empty(),
         content_collections,
         sitemap,
-        mermaid,
+        diagrams,
         ..Default::default()
     };
     let config = table.try_into().with_context(invalid_config)?;

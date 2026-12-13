@@ -52,6 +52,23 @@ flowchart LR
   C --> D[HTML]
 ----
 
+.Ein PlantUML-Diagramm
+[plantuml]
+----
+actor Autorin
+Autorin -> adocBook: build
+adocBook -> adocBook: Diagramme zeichnen
+adocBook --> Autorin: book/
+----
+
+.Ein Lini-Diagramm
+[lini]
+----
+|box#adoc| "AsciiDoc"
+|box#html| "HTML"
+adoc -> html "adocBook"
+----
+
 == Weitere Blöcke
 
 .Seitenleiste

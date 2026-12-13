@@ -240,7 +240,7 @@ fn mermaid_diagrams_are_not_searched() {
 #[test]
 fn mermaid_can_be_turned_off() {
     let dir = book(&[
-        ("book.toml", "[output.html]\nmermaid = false\n"),
+        ("book.toml", "[output.html.diagrams]\nmermaid = false\n"),
         ("src/SUMMARY.md", "- [Md](md.md)\n"),
         (
             "src/md.md",
@@ -252,6 +252,208 @@ fn mermaid_can_be_turned_off() {
     assert_contains(&md, "<code class=\"language-mermaid\">");
     assert!(!md.contains("pele"));
     assert!(!has_file(&dir, "pele-"));
+}
+
+#[test]
+#[cfg(feature = "plantuml")]
+fn plantuml_diagrams() {
+    let dir = book(&[
+        ("src/SUMMARY.md", "- [Adoc](sub/adoc.adoc)\n- [Md](md.md)\n"),
+        (
+            "src/inc/people.iuml",
+            "!include more/x.iuml\nCarol -> Dave: included\n",
+        ),
+        ("src/inc/more/x.iuml", "Eve -> Frank: nested\n"),
+        (
+            "src/sub/adoc.adoc",
+            "= Adoc\n\n.Title\n[plantuml]\n----\n@startuml\n!include ../inc/people.iuml\n\
+             Alice -> Bob: hi\n@enduml\n----\n\n\
+             [source,plantuml]\n----\nclass A\n----\n\n\
+             [plantuml]\n----\n???\n----\n",
+        ),
+        ("src/md.md", "# Md\n\n```puml\nBob -> Alice: back\n```\n"),
+    ]);
+    let log = build(&dir);
+    let adoc = read(&dir, "book/sub/adoc.html");
+    assert_contains(&adoc, "<div class=\"title\">Title</div>");
+    assert_contains(&adoc, "<div class=\"diagram diagram-plantuml\"><svg");
+    for text in [
+        ">Alice<",
+        ">Carol<",
+        ">included<",
+        ">Eve<",
+        ">nested<",
+        ">A<",
+    ] {
+        assert_contains(&adoc, text);
+    }
+    assert_contains(
+        &log,
+        "sub/adoc.adoc: the plantuml diagram can't be rendered",
+    );
+    // A diagram with an error stays code.
+    assert_contains(
+        &adoc,
+        "<pre><code class=\"language-plantuml\">???</code></pre>",
+    );
+    // The lines were only needed to find the blocks.
+    assert!(!adoc.contains("<div class=\"listingblock\" data-source-line"));
+
+    let md = read(&dir, "book/md.html");
+    assert_contains(&md, "<div class=\"diagram diagram-plantuml\"><svg");
+    assert_contains(&md, ">back<");
+    assert_contains(&md, "<link rel=\"stylesheet\" href=\"css/diagrams-");
+    // Pele is only for Mermaid.
+    assert!(!md.contains("pele"));
+    assert!(!has_file(&dir, "pele-"));
+}
+
+#[test]
+#[cfg(feature = "plantuml")]
+fn plantuml_includes_outside_of_the_book() {
+    let dir = book(&[
+        ("book/src/SUMMARY.md", "- [One](sub/one.adoc)\n"),
+        (
+            "book/src/sub/one.adoc",
+            "= One\n\n[plantuml]\n----\n!include ../../../secret.iuml\nA -> B\n----\n",
+        ),
+        ("secret.iuml", "Mallory -> Bob: secret\n"),
+    ]);
+    let output = adocbook(dir.path(), &["build", "book"]);
+    assert!(output.status.success());
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert_contains(&log, "the plantuml diagram can't be rendered");
+    assert!(!read(&dir, "book/book/sub/one.html").contains("Mallory"));
+
+    fs::write(
+        dir.path().join("book/book.toml"),
+        "[asciidoc]\nsafe-mode = \"unsafe\"\n",
+    )
+    .unwrap();
+    assert!(adocbook(dir.path(), &["build", "book"]).status.success());
+    assert_contains(&read(&dir, "book/book/sub/one.html"), ">Mallory<");
+}
+
+#[test]
+#[cfg(feature = "lini")]
+fn lini_diagrams() {
+    let html = render(
+        "= One\n\n== Intro\n\n[lini]\n----\n|box#intro| \"A\"\n|box#b| \"B\"\nintro -> b\n----\n",
+    );
+    assert_contains(&html, "<div class=\"diagram diagram-lini\"><svg");
+    assert_contains(&html, "class=\"lini ");
+    // The IDs of a diagram don't collide with those of the page.
+    assert_eq!(html.matches("id=\"intro\"").count(), 1, "{html}");
+    assert_contains(&html, "-intro\"");
+}
+
+#[test]
+#[cfg(feature = "kroki")]
+fn kroki_diagrams() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+
+    // A server that answers like Kroki, and returns the requests.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let mut requests = Vec::new();
+        for _ in 0..2 {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream);
+            let mut request_line = String::new();
+            reader.read_line(&mut request_line).unwrap();
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse().unwrap();
+                }
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            let body = String::from_utf8(body).unwrap();
+            let response = if body.contains("error") {
+                "HTTP/1.1 400 Bad Request\r\nContent-Length: 9\r\n\r\nBad input".to_owned()
+            } else {
+                let svg = "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\">\
+                           <g id=\"node1\"><text>ok</text></g></svg>";
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{svg}",
+                    svg.len()
+                )
+            };
+            reader.get_mut().write_all(response.as_bytes()).unwrap();
+            requests.push(format!("{} {body}", request_line.trim()));
+        }
+        requests
+    });
+
+    // A unique source, so that the cache doesn't have it.
+    let unique = format!("{:?}", std::time::SystemTime::now());
+    let dir = book(&[
+        (
+            "book.toml",
+            &format!(
+                "[output.html.diagrams]\nkroki = \"http://{address}/\"\ngraphviz = \"kroki\"\n"
+            ),
+        ),
+        ("src/SUMMARY.md", "- [Md](md.md)\n"),
+        (
+            "src/md.md",
+            &format!(
+                "# Md\n\n```dot\ndigraph {{ a -> b }} // {unique}\n```\n\n\
+                 ```graphviz\nerror {unique}\n```\n\n```ditaa\nnot configured\n```\n"
+            ),
+        ),
+    ]);
+    let log = build(&dir);
+    let requests = server.join().unwrap();
+    assert_contains(
+        &requests[0],
+        "POST /graphviz/svg HTTP/1.1 digraph { a -> b }",
+    );
+    assert_contains(&requests[1], "POST /graphviz/svg HTTP/1.1 error");
+    let md = read(&dir, "book/md.html");
+    assert_contains(&md, "<div class=\"diagram diagram-graphviz\"><svg xmlns=");
+    assert!(!md.contains("<?xml"));
+    assert_contains(&md, "-node1\"><text>ok</text>");
+    assert_contains(&log, "400 Bad Request: Bad input");
+    assert_contains(&md, "<code class=\"language-graphviz\">error");
+    // Only the configured languages are sent to the server.
+    assert_contains(&md, "<code class=\"language-ditaa\">not configured");
+}
+
+#[test]
+fn invalid_diagram_settings() {
+    for (setting, message) in [
+        (
+            "plantuml = \"browser\"",
+            "only Mermaid diagrams can be rendered by the browser",
+        ),
+        (
+            "graphviz = \"native\"",
+            "only PlantUML and Lini diagrams can be rendered by adocBook",
+        ),
+        (
+            "puml = false",
+            "`puml` in `output.html.diagrams` is another name for `plantuml`",
+        ),
+        ("mermaid = \"pele\"", "`pele` isn't a renderer"),
+    ] {
+        let dir = book(&[
+            ("book.toml", &format!("[output.html.diagrams]\n{setting}\n")),
+            ("src/SUMMARY.md", "- [One](one.adoc)\n"),
+            ("src/one.adoc", "= One\n"),
+        ]);
+        let output = adocbook(dir.path(), &["build"]);
+        assert!(!output.status.success());
+        assert_contains(&String::from_utf8_lossy(&output.stderr), message);
+    }
 }
 
 #[test]

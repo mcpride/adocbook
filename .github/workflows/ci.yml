@@ -61,7 +61,7 @@ jobs:
         with:
           persist-credentials: false
       # Keep in sync with Cargo.toml and README.md.
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@1.89.0
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --locked
 

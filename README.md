@@ -15,7 +15,7 @@ Download adocBook for Windows or Linux from the
 it into a directory that's in your `PATH`.
 
 On macOS, or if you prefer, build it yourself. This needs
-[Rust](https://www.rust-lang.org/tools/install) 1.88 or later:
+[Rust](https://www.rust-lang.org/tools/install) 1.89 or later:
 
 ```sh
 cargo install --locked adocbook
@@ -49,19 +49,19 @@ German. Its source is in [`example/`](example/).
 - Chapters can have a date, tags and other metadata, for example for a blog, see
   [below](#content-collections).
 - adocBook can write a sitemap for search engines, see [below](#sitemap).
-- Mermaid diagrams work without a preprocessor, also in AsciiDoc, see
-  [below](#mermaid-diagrams).
+- Mermaid, PlantUML, Lini and other diagrams work without a preprocessor, also in
+  AsciiDoc, see [below](#diagrams).
 - If your book has its own `theme/index.hbs`, add this line to its `<head>`:
 
   ```html
   <link rel="stylesheet" href="{{ resource "css/asciidoc.css" }}">
   ```
 
-  And for [Mermaid diagrams](#mermaid-diagrams), add these lines, the first to its
-  `<head>` and the others after `book.js`:
+  And for [diagrams](#diagrams), add these lines, the first to its `<head>` and the
+  others after `book.js`:
 
   ```html
-  {{#if mermaid}}<link rel="stylesheet" href="{{ resource "css/mermaid.css" }}">{{/if}}
+  {{#if diagrams}}<link rel="stylesheet" href="{{ resource "css/diagrams.css" }}">{{/if}}
   {{#if mermaid}}
   <script src="{{ resource "pele.js" }}"></script>
   <script src="{{ resource "mermaid.js" }}"></script>
@@ -327,22 +327,20 @@ root of your site. If that's where the book is, create the file in `src/`:
 Sitemap: https://example.com/book/sitemap.xml
 ```
 
-## Mermaid diagrams
+## Diagrams
 
-Code blocks in the language `mermaid` are shown as
-[Mermaid](https://mermaid.js.org/) diagrams:
+Code blocks in the language of a diagram are shown as diagrams:
 
 ````markdown
-```mermaid
-flowchart LR
-  A[Markdown] --> B[Diagram]
+```plantuml
+Alice -> Bob: Hello
 ```
 ````
 
-In AsciiDoc, use `[source,mermaid]`, or `[mermaid]` like in
+In AsciiDoc, use `[source,plantuml]`, or `[plantuml]` like in
 [Asciidoctor Diagram](https://docs.asciidoctor.org/diagram-extension/latest/), with
 a listing (`----`) or literal (`....`) block. A title like `.Flow` is shown above the
-diagram. Paragraphs with `[mermaid]` stay text, because AsciiDoc changes their
+diagram. Paragraphs with `[plantuml]` stay text, because AsciiDoc changes their
 characters, like `->` to an arrow.
 
 ```asciidoc
@@ -354,20 +352,58 @@ flowchart LR
 ----
 ```
 
-- The diagrams are drawn in the browser by [Pele](https://github.com/obsidianmd/pele),
-  which supports the diagram types of Mermaid 12.1. It's part of adocBook, so the book
-  works offline. Only pages with diagrams load it.
-- The colors are those of the current theme.
-- The source of a diagram isn't searched.
-- Without JavaScript, the source is shown as code.
+These languages work without any settings:
 
-To show Mermaid code instead of diagrams, for example because you use a preprocessor
-like `mdbook-mermaid`, turn diagrams off:
+| Language | Names | Drawn by |
+|---|---|---|
+| [Mermaid](https://mermaid.js.org/) | `mermaid` | [Pele](https://github.com/obsidianmd/pele) in the browser |
+| [PlantUML](https://plantuml.com/) | `plantuml`, `puml` | [plantuml-core](https://github.com/bjornharrtell/plantuml-rs) when the book is built |
+| [Lini](https://github.com/monfa-red/lini) | `lini` | [Lini](https://github.com/monfa-red/lini) when the book is built |
+
+- Neither Java nor Node.js is needed, and the book works offline.
+- Pele supports the diagram types of Mermaid 12.1. Only pages with Mermaid diagrams
+  load it. Without JavaScript, the source is shown as code.
+- plantuml-core is a young port of PlantUML to Rust, so not every diagram looks like
+  in PlantUML yet. `@startuml` and `@enduml` can be left out. `!include` reads files
+  like `include::` in AsciiDoc, depending on `safe-mode`. The C4 library and the
+  themes of PlantUML are included, like `!include <C4/C4_Container>`.
+- Mermaid and Lini diagrams have the colors of the current theme, PlantUML diagrams
+  have their own.
+- The source of a diagram isn't searched.
+- If a diagram has an error, it's shown as code, with a warning in the log.
+
+### Kroki
+
+A [Kroki](https://kroki.io/) server can draw many more languages, like `graphviz`
+(also `dot`), `d2`, `ditaa`, `bpmn`, `nomnoml` and `structurizr`, or the ones above,
+when the language in Kroki can do more. The diagrams are sent to the server when the
+book is built, not by the readers' browsers, and kept in a cache in the temporary
+directory. As that means sending them to someone else, nothing is sent unless you set
+it:
 
 ```toml
-[output.html]
-mermaid = false
+[output.html.diagrams]
+# The server, by default https://kroki.io. You can run your own.
+kroki = "https://kroki.example.com"
+graphviz = "kroki"
+plantuml = "kroki"
 ```
+
+Includes in diagrams for Kroki aren't read.
+
+### Settings
+
+Each language in `[output.html.diagrams]` can be:
+
+- `"browser"`: drawn by Pele in the browser, only for `mermaid`.
+- `"native"`: drawn by adocBook, only for `plantuml` and `lini`.
+- `"kroki"`: drawn by the Kroki server.
+- `true`: the default for the language, or Kroki for the others.
+- `false`: not a diagram, but code. For example, to keep the code for a preprocessor
+  like `mdbook-mermaid`.
+
+When you build adocBook yourself, the features `plantuml`, `lini` and `kroki` can be
+turned off to make it smaller.
 
 ## How it's built
 
@@ -398,5 +434,8 @@ version from the commit messages, which follow
 
 ## License
 
-[MPL-2.0](LICENSE), like mdBook. Pele, in `crates/adocbook-html/front-end/mermaid/`,
-is under the [MIT License](crates/adocbook-html/front-end/mermaid/PELE-LICENSE.txt).
+[MPL-2.0](LICENSE), like mdBook. Pele, in `crates/adocbook-html/front-end/diagrams/`,
+is under the [MIT License](crates/adocbook-html/front-end/diagrams/PELE-LICENSE.txt).
+plantuml-core and Lini are under the MIT License, and graphviz-pure, which
+plantuml-core uses, is under the
+[Eclipse Public License 2.0](https://www.eclipse.org/legal/epl-2.0/).

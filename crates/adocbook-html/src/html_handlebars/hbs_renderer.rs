@@ -1,6 +1,6 @@
 use super::helpers;
 use super::static_files::StaticFiles;
-use crate::html::{AsciidocConfig, ChapterTree, Page};
+use crate::html::{AsciidocConfig, ChapterTree, DiagramsConfig, Page};
 use crate::html::{build_trees, render_content_collections, render_markdown, serialize};
 use crate::locale::Locale;
 use crate::theme::Theme;
@@ -34,7 +34,7 @@ pub struct HtmlHandlebars {
     unlisted_chapters: HashSet<PathBuf>,
     front_matter: bool,
     content_collections: bool,
-    no_mermaid: bool,
+    diagrams: DiagramsConfig,
 }
 
 impl HtmlHandlebars {
@@ -95,10 +95,9 @@ impl HtmlHandlebars {
         self
     }
 
-    /// Sets whether code blocks in the language `mermaid` are rendered as
-    /// diagrams, which is the default.
-    pub fn with_mermaid(mut self, enable: bool) -> Self {
-        self.no_mermaid = !enable;
+    /// Sets which code blocks are rendered as diagrams, and how.
+    pub fn with_diagrams(mut self, config: DiagramsConfig) -> Self {
+        self.diagrams = config;
         self
     }
 
@@ -171,6 +170,8 @@ impl HtmlHandlebars {
         ctx.data.insert("content".to_owned(), json!(content));
         ctx.data.insert("chapter_title".to_owned(), json!(ch.name));
         ctx.data.insert("title".to_owned(), json!(title));
+        ctx.data
+            .insert("diagrams".to_owned(), json!(chapter_tree.has_diagrams));
         ctx.data
             .insert("mermaid".to_owned(), json!(chapter_tree.has_mermaid));
         ctx.data
@@ -297,6 +298,7 @@ impl HtmlHandlebars {
         data: &mut serde_json::Map<String, serde_json::Value>,
         chapter_trees: Vec<ChapterTree<'_>>,
     ) -> Result<String> {
+        let has_diagrams = chapter_trees.iter().any(|tree| tree.has_diagrams);
         let has_mermaid = chapter_trees.iter().any(|tree| tree.has_mermaid);
         let print_content = crate::html::render_print_page(chapter_trees);
 
@@ -308,6 +310,7 @@ impl HtmlHandlebars {
             data.remove("title");
         }
         data.insert("is_print".to_owned(), json!(true));
+        data.insert("diagrams".to_owned(), json!(has_diagrams));
         data.insert("mermaid".to_owned(), json!(has_mermaid));
         data.insert("path".to_owned(), json!("print.md"));
         data.insert("content".to_owned(), json!(print_content));
@@ -487,7 +490,7 @@ impl HtmlHandlebars {
             &html_config,
             &self.asciidoc,
             self.front_matter,
-            !self.no_mermaid,
+            &self.diagrams,
             locale,
             &src_dir,
         );
@@ -496,8 +499,11 @@ impl HtmlHandlebars {
             .with_context(|| "Unexpected error when constructing destination path")?;
 
         let mut static_files = StaticFiles::new(&theme, &html_config, &ctx.root)?;
+        if chapter_trees.iter().any(|tree| tree.has_diagrams) {
+            static_files.add_diagrams();
+        }
         if chapter_trees.iter().any(|tree| tree.has_mermaid) {
-            static_files.add_mermaid();
+            static_files.add_pele();
         }
 
         // Render search index

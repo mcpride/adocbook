@@ -37,24 +37,33 @@ impl IncludeHandler {
             dir.push(source);
             dir.pop();
         }
-        let path = dir.join(target);
-        if self.any_file {
-            return path;
-        }
-        // Like in Asciidoctor, absolute paths and `..` don't leave the root.
-        let path = path.strip_prefix(&self.root).unwrap_or(Path::new(target));
-        let mut resolved = PathBuf::new();
-        for component in path.components() {
-            match component {
-                Component::Normal(name) => resolved.push(name),
-                Component::ParentDir => {
-                    resolved.pop();
-                }
-                _ => {}
-            }
-        }
-        self.root.join(resolved)
+        resolve_target(&self.root, &dir, target, self.any_file)
     }
+}
+
+/// Returns the path of the `target` of an include in the directory `dir`.
+///
+/// `root` is the canonical path of the book's directory. Unless `any_file` is
+/// set, the path doesn't leave it, like in Asciidoctor: absolute paths start at
+/// the root, and `..` stops there. Symbolic links can still lead elsewhere, so
+/// check the canonical path, too.
+pub(super) fn resolve_target(root: &Path, dir: &Path, target: &str, any_file: bool) -> PathBuf {
+    let path = dir.join(target);
+    if any_file {
+        return path;
+    }
+    let path = path.strip_prefix(root).unwrap_or(Path::new(target));
+    let mut resolved = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(name) => resolved.push(name),
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            _ => {}
+        }
+    }
+    root.join(resolved)
 }
 
 impl IncludeFileHandler for IncludeHandler {

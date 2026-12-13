@@ -52,6 +52,23 @@ flowchart LR
   C --> D[HTML]
 ----
 
+.A PlantUML diagram
+[plantuml]
+----
+actor Author
+Author -> adocBook: build
+adocBook -> adocBook: render diagrams
+adocBook --> Author: book/
+----
+
+.A Lini diagram
+[lini]
+----
+|box#adoc| "AsciiDoc"
+|box#html| "HTML"
+adoc -> html "adocBook"
+----
+
 == More blocks
 
 .Sidebar

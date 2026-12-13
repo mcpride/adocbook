@@ -11,8 +11,8 @@
 use super::HtmlRenderOptions;
 use super::admonitions::select_tag;
 use super::content_collections::Metadata;
+use super::diagrams::{self, DiagramsConfig};
 use super::includes::IncludeHandler;
-use super::mermaid;
 use super::tree::{self, Element, Node};
 use crate::locale::Locale;
 use crate::utils::ToUrlPath;
@@ -85,6 +85,8 @@ pub enum AttributeValue {
 pub(crate) struct AsciidocContext<'a> {
     /// The `[asciidoc]` configuration.
     pub(crate) config: &'a AsciidocConfig,
+    /// The `[output.html.diagrams]` configuration.
+    pub(crate) diagrams: &'a DiagramsConfig,
     /// The book's root directory, the boundary for includes.
     pub(crate) root: &'a Path,
     /// The directory with the chapter sources.
@@ -123,12 +125,12 @@ pub(super) fn build_tree(
     report_warnings(&document, ctx);
     // Lines are only added when there are diagrams, because they are removed
     // again.
-    let diagram_lines = mermaid::asciidoc_diagram_lines(&document);
+    let diagram_lines = diagrams::asciidoc_diagram_lines(&document, ctx.diagrams);
     let adoc_options = adoc_options.source_locations(!diagram_lines.is_empty());
     let html = asciidoc_html5::convert_document_with(&document, &adoc_options);
     let tree = tree::build_from_html(options, &html, |tree| {
         if !diagram_lines.is_empty() {
-            mermaid::mark_asciidoc_diagrams(tree, &diagram_lines);
+            diagrams::mark_asciidoc_diagrams(tree, &diagram_lines);
         }
         adapt_tree(tree, options.locale);
     });
@@ -247,7 +249,7 @@ fn report_warnings(document: &Document<'_>, ctx: &AsciidocContext<'_>) {
     }
 }
 
-fn canonical(path: &Path) -> PathBuf {
+pub(super) fn canonical(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_owned())
 }
 

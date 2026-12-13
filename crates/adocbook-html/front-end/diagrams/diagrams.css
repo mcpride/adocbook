@@ -1,3 +1,27 @@
+/* Diagrams, see `src/html/diagrams/mod.rs`. */
+
+/* Diagrams that are rendered when the book is built: SVG in a `div`. */
+.diagram {
+    margin: 1em 0;
+    overflow-x: auto;
+    text-align: center;
+}
+.diagram > svg {
+    max-width: none;
+}
+
+/* PlantUML draws on white, which looks better with round corners in dark
+ * themes. */
+.diagram-plantuml > svg {
+    border-radius: 4px;
+}
+
+/* Lini's colors are pairs for light and dark, chosen by `color-scheme`. This
+ * follows the theme instead of the operating system. */
+.diagram svg.lini {
+    color-scheme: var(--color-scheme);
+}
+
 /* Mermaid diagrams, rendered by Pele (https://github.com/obsidianmd/pele).
  *
  * The diagrams are `pre` elements, which are styled as code. That is reset, so

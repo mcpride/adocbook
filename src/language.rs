@@ -8,7 +8,9 @@
 
 use crate::auto_chapters;
 use crate::sitemap::{self, BaseUrl, Translation};
-use adocbook_html::{AsciidocConfig, AttributeValue, ChapterInfo, HtmlHandlebars, Page};
+use adocbook_html::{
+    AsciidocConfig, AttributeValue, ChapterInfo, DiagramsConfig, HtmlHandlebars, Page,
+};
 use anyhow::{Context, Result, bail};
 use mdbook_core::book::Chapter;
 use mdbook_core::config::Config;
@@ -84,9 +86,8 @@ pub struct HtmlRenderer {
     pub content_collections: bool,
     /// `sitemap` in `[output.html]`.
     pub sitemap: Option<BaseUrl>,
-    /// `mermaid` in `[output.html]`, whether there are Mermaid diagrams. They
-    /// are on by default.
-    pub mermaid: Option<bool>,
+    /// `[output.html.diagrams]`.
+    pub diagrams: DiagramsConfig,
 }
 
 impl Renderer for HtmlRenderer {
@@ -106,7 +107,7 @@ impl Renderer for HtmlRenderer {
             .with_unlisted_chapters(self.auto_chapter_paths().cloned().collect())
             .with_front_matter(self.front_matter)
             .with_content_collections(self.content_collections)
-            .with_mermaid(self.mermaid.unwrap_or(true))
+            .with_diagrams(self.diagrams.clone())
             .render_pages(ctx)?;
 
         let mut translations = Vec::new();
@@ -184,7 +185,7 @@ impl HtmlRenderer {
             .with_unlisted_chapters(unlisted_chapters)
             .with_front_matter(self.front_matter)
             .with_content_collections(self.content_collections)
-            .with_mermaid(self.mermaid.unwrap_or(true))
+            .with_diagrams(self.diagrams.clone())
             .render_pages(&ctx)
     }
 
